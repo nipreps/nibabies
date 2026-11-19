@@ -734,17 +734,25 @@ BIDS structure for this particular subject.
             for field in fmap_buffers
         ])  # fmt:skip
 
-        # MG: No prior is used ATM, so no need for xfm
-        # fmap_select_std = pe.Node(
-        #     KeySelect(fields=['std2anat_xfm'], key='MNI152NLin2009cAsym'),
-        #     name='fmap_select_std',
-        #     run_without_submitting=True,
-        # )
-        # if any(estimator.method == fm.EstimatorType.ANAT for estimator in fmap_estimators):
-        #     workflow.connect([
-        #         (anat_fit_wf, fmap_select_std, [
-        #             ('outputnode.std2anat_xfm', 'std2anat_xfm'),
-        #             ('outputnode.template', 'keys')]),
+        sdc_prior = config.workflow.sdc_prior
+        fmap_select_std = None
+        if sdc_prior is not None and any(
+            estimator.method == fm.EstimatorType.ANAT for estimator in fmap_estimators
+        ):
+            from niworkflows.utils.spaces import Reference
+
+            prior_space = Reference(*sdc_prior_space(sdc_prior)).fullname
+            fmap_select_std = pe.Node(
+                KeySelect(fields=['std2anat_xfm'], key=prior_space),
+                name='fmap_select_std',
+                run_without_submitting=True,
+            )
+            workflow.connect([
+                (anat_fit_wf, fmap_select_std, [
+                    ('outputnode.std2anat_xfm', 'std2anat_xfm'),
+                    ('outputnode.template', 'keys'),
+                ]),
+            ])  # fmt:skip
 
         for estimator in fmap_estimators:
             LOGGER.info(
@@ -782,14 +790,36 @@ Setting-up fieldmap "{estimator.bids_id}" ({estimator.method}) with \
                 source_meta = [
                     s.metadata for s in estimator.sources if s.suffix in ('bold', 'sbref')
                 ]
+                prior_threshold = 3
+                if fmap_select_std is not None:
+                    prior_threshold = displacement_to_ppm(
+                        config.workflow.sdc_prior_threshold,
+                        sources[0],
+                        source_meta[0],
+                        fallback_trt=config.workflow.fallback_total_readout_time,
+                    )
+                    LOGGER.info(
+                        'SyN-SDC prior <%s> thresholded at %.4g ppm (%g mm)',
+                        estimator.bids_id,
+                        prior_threshold,
+                        config.workflow.sdc_prior_threshold,
+                    )
                 syn_preprocessing_wf = init_syn_preprocessing_wf(
                     omp_nthreads=omp_nthreads,
                     debug=config.execution.sloppy,
                     auto_bold_nss=True,
                     t1w_inversion=False,
-                    sd_prior=False,
+                    sd_prior=fmap_select_std is not None,
+                    atlas_threshold=prior_threshold,
                     name=f'syn_preprocessing_{estimator.sanitized_id}',
                 )
+                if fmap_select_std is not None:
+                    use_template_prior(syn_preprocessing_wf, sdc_prior)
+                    workflow.connect([
+                        (fmap_select_std, syn_preprocessing_wf, [
+                            ('std2anat_xfm', 'inputnode.std2anat_xfm'),
+                        ]),
+                    ])  # fmt:skip
                 syn_preprocessing_wf.inputs.inputnode.in_epis = sources
                 syn_preprocessing_wf.inputs.inputnode.in_meta = source_meta
 
@@ -798,10 +828,6 @@ Setting-up fieldmap "{estimator.bids_id}" ({estimator.method}) with \
                         ('outputnode.anat_preproc', 'inputnode.in_anat'),
                         ('outputnode.anat_mask', 'inputnode.mask_anat'),
                     ]),
-                    # MG: No prior is used ATM, so no need for xfm
-                    # (fmap_select_std, syn_preprocessing_wf, [
-                    #     ('std2anat_xfm', 'inputnode.std2anat_xfm'),
-                    # ]),
                     (syn_preprocessing_wf, fmap_wf, [
                         ('outputnode.epi_ref', f'in_{estimator.sanitized_id}.epi_ref'),
                         ('outputnode.epi_mask', f'in_{estimator.sanitized_id}.epi_mask'),
@@ -1274,6 +1300,12 @@ def init_workflow_spaces(execution_spaces: SpatialReferences, age_months: int):
         spaces.add(Reference('MNIInfant', {'cohort': cohort}))
         LOGGER.debug('Missing internal space, adding MNIInfant:cohort-%s', cohort)
 
+    if config.workflow.sdc_prior is not None:
+        space, spec = sdc_prior_space(config.workflow.sdc_prior)
+        # Not last: the last MNIInfant reference becomes the registration intermediate.
+        spaces.insert(0, Reference(space, spec), error=False)
+        LOGGER.debug('Adding %s for the experimental SyN-SDC prior', space)
+
     if config.workflow.cifti_output:
         # CIFTI grayordinates to corresponding FSL-MNI resolutions.
         vol_res = '2' if config.workflow.cifti_output == '91k' else '1'
@@ -1415,6 +1447,80 @@ def get_estimator(layout, fname):
         field_source = get_identifier(intended_rel)
 
     return field_source
+
+
+def use_template_prior(syn_preprocessing_wf, prior):
+    """Swap SDCFlows' bundled MNI152 prior for a map already in the registered template.
+
+    SDCFlows maps its atlas with ``[epi2anat, std2anat, atlas2MNI152NLin2009cAsym]``.
+    A TemplateFlow-space map needs no atlas-to-template affine, so that last
+    transform is dropped.
+    """
+    from nipype.interfaces.base import Undefined
+
+    syn_preprocessing_wf.get_node('transform_list').inputs.in3 = Undefined
+    prior2epi = syn_preprocessing_wf.get_node('prior2epi')
+    prior2epi.inputs.input_image = str(prior)
+    prior2epi.inputs.invert_transform_flags = [True, False]
+
+
+def displacement_to_ppm(threshold_mm, bold_file, metadata, fallback_trt=None):
+    """Express a displacement threshold as off-resonance (ppm) for one BOLD run.
+
+    A field of ``f`` ppm displaces voxels by ``f * frequency_MHz * TRT_s`` voxels
+    along the phase-encoding axis.
+    """
+    from sdcflows.utils.epimanip import get_trt
+
+    trt = get_trt(
+        metadata,
+        in_file=bold_file,
+        use_estimate=fallback_trt == 'estimated',
+        fallback=fallback_trt if isinstance(fallback_trt, float) else None,
+    )
+    axis = 'ijk'.index(metadata['PhaseEncodingDirection'][0])
+    voxel_mm = float(nb.load(bold_file).header.get_zooms()[axis])
+    if metadata.get('ImagingFrequency'):
+        frequency = float(metadata['ImagingFrequency'])
+    elif metadata.get('MagneticFieldStrength'):
+        frequency = float(metadata['MagneticFieldStrength']) * 42.577478518
+    else:
+        LOGGER.warning(
+            'No ImagingFrequency or MagneticFieldStrength for <%s>; assuming 3 T', bold_file
+        )
+        frequency = 3 * 42.577478518
+    return threshold_mm / (voxel_mm * trt * frequency)
+
+
+def sdc_prior_space(prior) -> tuple[str, dict]:
+    """Read the template (and cohort) a prior map lies in from its file name.
+
+    >>> sdc_prior_space('/p/fmap_MNIInfant+4.nii.gz')
+    ('MNIInfant', {'cohort': '4'})
+    >>> sdc_prior_space('fmap_MNI152NLin2009cAsym.nii.gz')
+    ('MNI152NLin2009cAsym', {})
+    >>> sdc_prior_space('/p/tpl-MNIInfant_cohort-4_res-1_desc-sdprior_fieldmap.nii.gz')
+    ('MNIInfant', {'cohort': '4'})
+    >>> sdc_prior_space('fmap_atlas.nii.gz')
+    Traceback (most recent call last):
+    ValueError: ...
+    """
+    from pathlib import Path
+
+    from templateflow.api import templates
+
+    name = Path(prior).name.removesuffix('.gz').removesuffix('.nii')
+    entities = dict(part.split('-', 1) for part in name.split('_') if '-' in part)
+    if 'tpl' in entities:
+        template, cohort = entities['tpl'], entities.get('cohort')
+    else:
+        template, _, cohort = name.removeprefix('fmap_').partition('+')
+    if template not in templates():
+        raise ValueError(
+            'SyN-SDC prior must be named fmap_<template>[+<cohort>].nii.gz or '
+            f'tpl-<template>[_cohort-<label>]_*.nii.gz: {prior}'
+        )
+    return template, {'cohort': cohort} if cohort else {}
 
 
 def get_MNIInfant_key(spaces: SpatialReferences, res: str | int) -> str:

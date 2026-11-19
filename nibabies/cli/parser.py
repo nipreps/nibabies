@@ -624,6 +624,25 @@ Useful for further Tedana processing post-NiBabies.""",
         default=False,
         help='Deprecated - use `--force syn-sdc` instead.',
     )
+    g_syn.add_argument(
+        '--sdc-prior',
+        metavar='FILE',
+        type=IsFile,
+        default=None,
+        help='EXPERIMENTAL, for testing only: replace the disabled SyN prior with this map. '
+        'Its name gives the template it lies in, ``fmap_<template>[+<cohort>].nii.gz`` '
+        '(e.g. ``fmap_MNIInfant+4.nii.gz``) or ``tpl-<template>[_cohort-<label>]_*.nii.gz``; '
+        'the subject is registered to that template to bring the map into each EPI.',
+    )
+    g_syn.add_argument(
+        '--sdc-prior-threshold',
+        metavar='MM',
+        type=float,
+        default=3.0,
+        help='EXPERIMENTAL: displacement (mm) above which ``--sdc-prior`` (in ppm) marks a '
+        'voxel for the SyN prior mask; converted to ppm per BOLD run from its metadata '
+        '(default: %(default)s, as SDCFlows).',
+    )
 
     # FreeSurfer options
     g_fs = parser.add_argument_group('Specific options for FreeSurfer preprocessing')
@@ -873,6 +892,11 @@ def parse_args(args=None, namespace=None):
             'Remove `fmap-jacobian` from either the `--force` or the `--ignore` option.'
         )
         raise ValueError(msg)
+
+    if config.workflow.sdc_prior is not None:
+        from nibabies.workflows.base import sdc_prior_space
+
+        sdc_prior_space(config.workflow.sdc_prior)
 
     # Retrieve logging level
     build_log = config.loggers.cli

@@ -551,6 +551,8 @@ del _oc_policy
 class workflow(_Config):
     """Configure the particular execution graph of this workflow."""
 
+    _paths = ('sdc_prior',)
+
     age_months = None
     """Age (in months)"""
     analysis_level = 'participant'
@@ -610,6 +612,10 @@ class workflow(_Config):
     """Threshold for :abbr:`FD (frame-wise displacement)`."""
     run_reconall = True
     """Run FreeSurfer's surface reconstruction."""
+    sdc_prior = None
+    """EXPERIMENTAL: path to a template-space ppm map replacing the disabled SyN-SDC prior."""
+    sdc_prior_threshold = 3.0
+    """EXPERIMENTAL: displacement (mm) thresholding ``sdc_prior``, converted per BOLD run."""
     skull_strip_fixed_seed = False
     """Fix a seed for skull-stripping."""
     skull_strip_template = 'UNCInfant:cohort-1'
