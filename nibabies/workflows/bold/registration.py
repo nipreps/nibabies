@@ -346,6 +346,9 @@ Co-registration was configured with {dof} degrees of freedom{reason}.
     select_transform = pe.Node(
         niu.Select(index=0), run_without_submitting=True, name='select_transform'
     )
+    # ConcatenateXFMs expects inputs in right-to-left affine composition, i.e., `xfm[1] @ xfm[0]`
+    # `bold2fsnative @ fsnative2anat` maps anatomical points to BOLD through fsnative,
+    # hence images from BOLD to anatomical.
     merge_ltas = pe.Node(niu.Merge(2), name='merge_ltas', run_without_submitting=True)
     concat_xfm = pe.Node(ConcatenateXFMs(inverse=True), name='concat_xfm')
 
@@ -356,10 +359,10 @@ Co-registration was configured with {dof} degrees of freedom{reason}.
     merge_meta = pe.Node(DictMerge(), run_without_submitting=True, name='merge_meta')
 
     workflow.connect([
-        (inputnode, merge_ltas, [('fsnative2anat_xfm', 'in2')]),
+        (inputnode, merge_ltas, [('fsnative2anat_xfm', 'in1')]),
         # Wire up the co-registration alternatives
         (transforms, select_transform, [('out', 'inlist')]),
-        (select_transform, merge_ltas, [('out', 'in1')]),
+        (select_transform, merge_ltas, [('out', 'in2')]),
         (merge_ltas, concat_xfm, [('out', 'in_xfms')]),
         (concat_xfm, outputnode, [('out_xfm', 'itk_bold_to_anat')]),
         (concat_xfm, outputnode, [('out_inv', 'itk_anat_to_bold')]),
