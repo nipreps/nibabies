@@ -410,8 +410,8 @@ jobs:
     - run:
         name: Verify outputs
         command: |
-          pip install nibabel numpy nitransforms
-          python /tmp/src/nibabies/scripts/check_outputs.py /tmp/${DATASET}/derivatives/nibabies
+          pip install uv
+          uv run /tmp/src/nibabies/scripts/check_outputs.py /tmp/${DATASET}/derivatives/nibabies
           exit $?
     - run:
         name: Create copy with only T2w data

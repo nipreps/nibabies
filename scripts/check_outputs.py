@@ -1,3 +1,11 @@
+# /// script
+# requires-python = ">=3.10,<3.15"
+# dependencies = [
+#     "nibabel",
+#     "nitransforms",
+#     "numpy",
+# ]
+# ///
 import argparse
 from collections import defaultdict
 import json
