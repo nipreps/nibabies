@@ -258,9 +258,9 @@ environments:
       - conda: https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/public/noarch/fsl-misc_tcl-2406.0-0.tar.bz2
       - conda: https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/public/noarch/fsl-sub-2.10.0-py_0.conda
       - pypi: .
-      - pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#ced78c38698d3579dc97d0cb1f30b0dbb59e6ae2
+      - pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#0bdee79e10c30d6727591e18aa040d0a8e9fdb74
       - pypi: git+https://github.com/nipreps/sdcflows.git?rev=main#d0dd398a87edca4ff1411a9f7ea1d92286f82933
-      - pypi: git+https://github.com/nipreps/smriprep.git?rev=master#327a6513e4462ea2a998488f53bdd4cfc2498784
+      - pypi: git+https://github.com/nipreps/smriprep.git?rev=master#d18ea0239308f0805ae4928f80f549905b88c53e
       - pypi: https://files.pythonhosted.org/packages/08/f6/af32e23e563971ffb0fb86be52bc5be5c2c118858ffc119bf6a9039b173d/lxml-6.1.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/09/59/e94dd478e2d8cb72aa64cc5f11819d07cc47694b6857aea840ff504694f1/nipost-0.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/0c/b6/156a8de1e1b47694f0e7de6675866936608d45dc68388fd017d36f8693be/simplejson-4.1.1-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl
@@ -275,7 +275,6 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/38/74/f94141b38a51a553efef7f510fc213894161ae49b88bffd037f8d2a7cb2f/frozendict-2.4.7-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/39/e8/806475fe4cdfd8635535d3fa11bd61d19b7cc94b61b9147ebdd2ab4cbbee/acres-0.5.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3c/2e/8d0c2ab90a8c1d9a24f0399058ab8519a3279d1bd4289511d74e909f060e/markupsafe-3.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/3d/0a/8b826188ba64e9379a1d18b5df85d8b24ae4c6e4beaf59bd6a46ceef2840/nireports-26.0.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/40/69/b91cda0647df839483201545913514c2827ebea5e5ccdf931842763bc127/greenlet-3.5.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/44/6f/7120676b6d73228c96e17f1f794d8ab046fc910d781c8d151120c3f1569e/toml-0.10.2-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/44/79/0367ebd8a2edfdc46332b90bce1fd183e25078ed1b0d446c6bf42ea7ba7a/svgutils-0.3.4-py3-none-any.whl
@@ -320,6 +319,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/d5/0c/043d5e551459da400957a1395e0febbf771446ff34291afcbe3d8be2a279/fsspec-2026.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/d6/5b/545e9267a1cc080c8a1be2746113a063e34bcdd0f5173fd665a5c13cb234/num2words-0.5.14-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/dd/1a/5d9a402b39ec892d856bbdd9db502ff73ce28cdf4aff72eb1ce1d6843506/universal_pathlib-0.3.10-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/de/b2/4e678bf604f2b94c179e13bd6d7c98208de8affed8e25070760ef8b0fae5/nireports-26.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fa/71/e399826fda4c9f41bd3b895c7d5612d4eae76269519ea923ece9f798f79f/nitransforms-25.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fc/75/0576b03f7889ad25b5385b4f6c69e0543713425a6f193b056c9b0a2e65ce/formulaic-1.2.2-py3-none-any.whl
   nibabies:
@@ -580,9 +580,9 @@ environments:
       - conda: https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/public/noarch/fsl-misc_tcl-2406.0-0.tar.bz2
       - conda: https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/public/noarch/fsl-sub-2.10.0-py_0.conda
       - pypi: .
-      - pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#ced78c38698d3579dc97d0cb1f30b0dbb59e6ae2
+      - pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#0bdee79e10c30d6727591e18aa040d0a8e9fdb74
       - pypi: git+https://github.com/nipreps/sdcflows.git?rev=main#d0dd398a87edca4ff1411a9f7ea1d92286f82933
-      - pypi: git+https://github.com/nipreps/smriprep.git?rev=master#327a6513e4462ea2a998488f53bdd4cfc2498784
+      - pypi: git+https://github.com/nipreps/smriprep.git?rev=master#d18ea0239308f0805ae4928f80f549905b88c53e
       - pypi: https://files.pythonhosted.org/packages/01/ea/5352950cbee9d1e8392e5396ddbc6defc982414e2abc004b501139bce13c/boto3-1.43.21-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/08/f6/af32e23e563971ffb0fb86be52bc5be5c2c118858ffc119bf6a9039b173d/lxml-6.1.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/09/59/e94dd478e2d8cb72aa64cc5f11819d07cc47694b6857aea840ff504694f1/nipost-0.1.0-py3-none-any.whl
@@ -606,7 +606,6 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/38/74/f94141b38a51a553efef7f510fc213894161ae49b88bffd037f8d2a7cb2f/frozendict-2.4.7-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/39/e8/806475fe4cdfd8635535d3fa11bd61d19b7cc94b61b9147ebdd2ab4cbbee/acres-0.5.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3c/2e/8d0c2ab90a8c1d9a24f0399058ab8519a3279d1bd4289511d74e909f060e/markupsafe-3.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/3d/0a/8b826188ba64e9379a1d18b5df85d8b24ae4c6e4beaf59bd6a46ceef2840/nireports-26.0.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3f/51/d4db610ef29373b879047326cbf6fa98b6c1969d6f6dc423279de2b1be2c/requests_toolbelt-1.0.0-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/40/69/b91cda0647df839483201545913514c2827ebea5e5ccdf931842763bc127/greenlet-3.5.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/44/6f/7120676b6d73228c96e17f1f794d8ab046fc910d781c8d151120c3f1569e/toml-0.10.2-py2.py3-none-any.whl
@@ -679,6 +678,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/d5/0c/043d5e551459da400957a1395e0febbf771446ff34291afcbe3d8be2a279/fsspec-2026.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/d6/5b/545e9267a1cc080c8a1be2746113a063e34bcdd0f5173fd665a5c13cb234/num2words-0.5.14-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/dd/1a/5d9a402b39ec892d856bbdd9db502ff73ce28cdf4aff72eb1ce1d6843506/universal_pathlib-0.3.10-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/de/b2/4e678bf604f2b94c179e13bd6d7c98208de8affed8e25070760ef8b0fae5/nireports-26.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/e5/59/a32a241d861cf180853a11c8e5a67641cb1b2af13c3a5ccce83ec07e2c9f/chardet-7.4.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/e8/3d/1087453384dbde46a8c7f9356eead2c58be8a7bf156bca40243377c85715/more_itertools-11.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f1/24/f4c1e1e4f341e53459253796be7edb2bce4460b0e6f40928ef21e36b5077/datalad_core-0.2.0-py3-none-any.whl
@@ -942,9 +942,9 @@ environments:
       - conda: https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/public/noarch/fsl-misc_tcl-2406.0-0.tar.bz2
       - conda: https://fsl.fmrib.ox.ac.uk/fsldownloads/fslconda/public/noarch/fsl-sub-2.10.0-py_0.conda
       - pypi: .
-      - pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#ced78c38698d3579dc97d0cb1f30b0dbb59e6ae2
+      - pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#0bdee79e10c30d6727591e18aa040d0a8e9fdb74
       - pypi: git+https://github.com/nipreps/sdcflows.git?rev=main#d0dd398a87edca4ff1411a9f7ea1d92286f82933
-      - pypi: git+https://github.com/nipreps/smriprep.git?rev=master#327a6513e4462ea2a998488f53bdd4cfc2498784
+      - pypi: git+https://github.com/nipreps/smriprep.git?rev=master#d18ea0239308f0805ae4928f80f549905b88c53e
       - pypi: https://files.pythonhosted.org/packages/08/f6/af32e23e563971ffb0fb86be52bc5be5c2c118858ffc119bf6a9039b173d/lxml-6.1.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/09/59/e94dd478e2d8cb72aa64cc5f11819d07cc47694b6857aea840ff504694f1/nipost-0.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/0b/d7/1959b9648791274998a9c3526f6d0ec8fd2233e4d4acce81bbae76b44b2a/python_dotenv-1.2.2-py3-none-any.whl
@@ -962,7 +962,6 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/38/74/f94141b38a51a553efef7f510fc213894161ae49b88bffd037f8d2a7cb2f/frozendict-2.4.7-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/39/e8/806475fe4cdfd8635535d3fa11bd61d19b7cc94b61b9147ebdd2ab4cbbee/acres-0.5.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/3c/2e/8d0c2ab90a8c1d9a24f0399058ab8519a3279d1bd4289511d74e909f060e/markupsafe-3.0.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/3d/0a/8b826188ba64e9379a1d18b5df85d8b24ae4c6e4beaf59bd6a46ceef2840/nireports-26.0.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/40/69/b91cda0647df839483201545913514c2827ebea5e5ccdf931842763bc127/greenlet-3.5.1-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/44/6f/7120676b6d73228c96e17f1f794d8ab046fc910d781c8d151120c3f1569e/toml-0.10.2-py2.py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/44/79/0367ebd8a2edfdc46332b90bce1fd183e25078ed1b0d446c6bf42ea7ba7a/svgutils-0.3.4-py3-none-any.whl
@@ -1013,6 +1012,7 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/d5/0c/043d5e551459da400957a1395e0febbf771446ff34291afcbe3d8be2a279/fsspec-2026.4.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/d6/5b/545e9267a1cc080c8a1be2746113a063e34bcdd0f5173fd665a5c13cb234/num2words-0.5.14-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/dd/1a/5d9a402b39ec892d856bbdd9db502ff73ce28cdf4aff72eb1ce1d6843506/universal_pathlib-0.3.10-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/de/b2/4e678bf604f2b94c179e13bd6d7c98208de8affed8e25070760ef8b0fae5/nireports-26.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/f4/7e/a72dd26f3b0f4f2bf1dd8923c85f7ceb43172af56d63c7383eb62b332364/pygments-2.20.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fa/71/e399826fda4c9f41bd3b895c7d5612d4eae76269519ea923ece9f798f79f/nitransforms-25.1.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/fc/75/0576b03f7889ad25b5385b4f6c69e0543713425a6f193b056c9b0a2e65ce/formulaic-1.2.2-py3-none-any.whl
@@ -4663,9 +4663,9 @@ packages:
   - pytest-env ; extra == 'tests'
   - pytest-xdist ; extra == 'tests'
   requires_python: '>=3.12'
-- pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#ced78c38698d3579dc97d0cb1f30b0dbb59e6ae2
+- pypi: git+https://github.com/nipreps/niworkflows.git?rev=master#0bdee79e10c30d6727591e18aa040d0a8e9fdb74
   name: niworkflows
-  version: 1.16.0.dev21+gced78c386
+  version: 1.16.0.dev22+g0bdee79e1
   requires_dist:
   - acres>=0.5
   - attrs>=23.1
@@ -4798,9 +4798,9 @@ packages:
   - pytest-xdist>=3.3 ; extra == 'tests'
   - pytest>=8.1 ; extra == 'tests'
   requires_python: '>=3.12'
-- pypi: git+https://github.com/nipreps/smriprep.git?rev=master#327a6513e4462ea2a998488f53bdd4cfc2498784
+- pypi: git+https://github.com/nipreps/smriprep.git?rev=master#d18ea0239308f0805ae4928f80f549905b88c53e
   name: smriprep
-  version: 0.20.1.dev13+g327a6513e
+  version: 0.20.1.dev23+gd18ea0239
   requires_dist:
   - acres>=0.5.0
   - indexed-gzip>=1.8.7
@@ -5198,73 +5198,6 @@ packages:
   version: 3.0.3
   sha256: d6dd0be5b5b189d31db7cda48b91d7e0a9795f31430b7f271219ab30f1d3ac9d
   requires_python: '>=3.9'
-- pypi: https://files.pythonhosted.org/packages/3d/0a/8b826188ba64e9379a1d18b5df85d8b24ae4c6e4beaf59bd6a46ceef2840/nireports-26.0.0-py3-none-any.whl
-  name: nireports
-  version: 26.0.0
-  sha256: cfa04b151493bee1cc6e1d64a0237e05b83dc618d929e76bebd31d2f262ca35f
-  requires_dist:
-  - acres>=0.2
-  - lxml>=4.7
-  - matplotlib>=3.6
-  - nibabel>=5.0
-  - nilearn>=0.10.1
-  - nipype>=1.8.5
-  - numpy>=1.24
-  - pandas>=1.5
-  - pybids>=0.15.1
-  - pyyaml>=6.0
-  - seaborn>=0.13
-  - templateflow>=23.1
-  - coverage[toml]>=7.10 ; extra == 'all'
-  - furo ; extra == 'all'
-  - packaging>=25.0 ; extra == 'all'
-  - pre-commit ; extra == 'all'
-  - pydot>=1.2.3 ; extra == 'all'
-  - pydotplus ; extra == 'all'
-  - pytest-cov>=6.2 ; extra == 'all'
-  - pytest-env>=1.1 ; extra == 'all'
-  - pytest-xdist>=3.7 ; extra == 'all'
-  - pytest>=8.4 ; extra == 'all'
-  - ruff ; extra == 'all'
-  - sphinx ; extra == 'all'
-  - sphinx>=8.0 ; extra == 'all'
-  - sphinxcontrib-apidoc ; extra == 'all'
-  - sphinxcontrib-napoleon ; extra == 'all'
-  - pre-commit ; extra == 'dev'
-  - ruff ; extra == 'dev'
-  - furo ; extra == 'doc'
-  - pydot>=1.2.3 ; extra == 'doc'
-  - pydotplus ; extra == 'doc'
-  - sphinx ; extra == 'doc'
-  - sphinxcontrib-apidoc ; extra == 'doc'
-  - sphinxcontrib-napoleon ; extra == 'doc'
-  - furo ; extra == 'docs'
-  - pydot>=1.2.3 ; extra == 'docs'
-  - pydotplus ; extra == 'docs'
-  - sphinx ; extra == 'docs'
-  - sphinxcontrib-apidoc ; extra == 'docs'
-  - sphinxcontrib-napoleon ; extra == 'docs'
-  - coverage[toml]>=7.10 ; extra == 'test'
-  - packaging>=25.0 ; extra == 'test'
-  - pytest-cov>=6.2 ; extra == 'test'
-  - pytest-env>=1.1 ; extra == 'test'
-  - pytest-xdist>=3.7 ; extra == 'test'
-  - pytest>=8.4 ; extra == 'test'
-  - sphinx>=8.0 ; extra == 'test'
-  - coverage[toml]>=7.10 ; extra == 'tests'
-  - packaging>=25.0 ; extra == 'tests'
-  - pytest-cov>=6.2 ; extra == 'tests'
-  - pytest-env>=1.1 ; extra == 'tests'
-  - pytest-xdist>=3.7 ; extra == 'tests'
-  - pytest>=8.4 ; extra == 'tests'
-  - sphinx>=8.0 ; extra == 'tests'
-  - lxml-stubs ; extra == 'types'
-  - pandas-stubs ; extra == 'types'
-  - pytest ; extra == 'types'
-  - scipy-stubs ; extra == 'types'
-  - types-jinja2 ; extra == 'types'
-  - types-pyyaml ; extra == 'types'
-  requires_python: '>=3.10'
 - pypi: https://files.pythonhosted.org/packages/3f/51/d4db610ef29373b879047326cbf6fa98b6c1969d6f6dc423279de2b1be2c/requests_toolbelt-1.0.0-py2.py3-none-any.whl
   name: requests-toolbelt
   version: 1.0.0
@@ -6419,6 +6352,73 @@ packages:
   - pydantic ; extra == 'dev-third-party'
   - pydantic-settings ; extra == 'dev-third-party'
   requires_python: '>=3.9'
+- pypi: https://files.pythonhosted.org/packages/de/b2/4e678bf604f2b94c179e13bd6d7c98208de8affed8e25070760ef8b0fae5/nireports-26.1.0-py3-none-any.whl
+  name: nireports
+  version: 26.1.0
+  sha256: 663019e5c413372427bc06c8f8fe8dd39b0417b4fa2eb118b81ec947a764e2d2
+  requires_dist:
+  - acres>=0.2
+  - lxml>=4.7
+  - matplotlib>=3.6
+  - nibabel>=5.0
+  - nilearn>=0.10.1
+  - nipype>=1.8.5
+  - numpy>=1.24
+  - pandas>=1.5
+  - pybids>=0.15.1
+  - pyyaml>=6.0
+  - seaborn>=0.13
+  - templateflow>=23.1
+  - coverage[toml]>=7.10 ; extra == 'all'
+  - furo ; extra == 'all'
+  - packaging>=25.0 ; extra == 'all'
+  - pre-commit ; extra == 'all'
+  - pydot>=1.2.3 ; extra == 'all'
+  - pydotplus ; extra == 'all'
+  - pytest-cov>=6.2 ; extra == 'all'
+  - pytest-env>=1.1 ; extra == 'all'
+  - pytest-xdist>=3.7 ; extra == 'all'
+  - pytest>=8.4 ; extra == 'all'
+  - ruff ; extra == 'all'
+  - sphinx ; extra == 'all'
+  - sphinx>=8.0 ; extra == 'all'
+  - sphinxcontrib-apidoc ; extra == 'all'
+  - sphinxcontrib-napoleon ; extra == 'all'
+  - pre-commit ; extra == 'dev'
+  - ruff ; extra == 'dev'
+  - furo ; extra == 'doc'
+  - pydot>=1.2.3 ; extra == 'doc'
+  - pydotplus ; extra == 'doc'
+  - sphinx ; extra == 'doc'
+  - sphinxcontrib-apidoc ; extra == 'doc'
+  - sphinxcontrib-napoleon ; extra == 'doc'
+  - furo ; extra == 'docs'
+  - pydot>=1.2.3 ; extra == 'docs'
+  - pydotplus ; extra == 'docs'
+  - sphinx ; extra == 'docs'
+  - sphinxcontrib-apidoc ; extra == 'docs'
+  - sphinxcontrib-napoleon ; extra == 'docs'
+  - coverage[toml]>=7.10 ; extra == 'test'
+  - packaging>=25.0 ; extra == 'test'
+  - pytest-cov>=6.2 ; extra == 'test'
+  - pytest-env>=1.1 ; extra == 'test'
+  - pytest-xdist>=3.7 ; extra == 'test'
+  - pytest>=8.4 ; extra == 'test'
+  - sphinx>=8.0 ; extra == 'test'
+  - coverage[toml]>=7.10 ; extra == 'tests'
+  - packaging>=25.0 ; extra == 'tests'
+  - pytest-cov>=6.2 ; extra == 'tests'
+  - pytest-env>=1.1 ; extra == 'tests'
+  - pytest-xdist>=3.7 ; extra == 'tests'
+  - pytest>=8.4 ; extra == 'tests'
+  - sphinx>=8.0 ; extra == 'tests'
+  - lxml-stubs ; extra == 'types'
+  - pandas-stubs ; extra == 'types'
+  - pytest ; extra == 'types'
+  - scipy-stubs ; extra == 'types'
+  - types-jinja2 ; extra == 'types'
+  - types-pyyaml ; extra == 'types'
+  requires_python: '>=3.11'
 - pypi: https://files.pythonhosted.org/packages/e5/59/a32a241d861cf180853a11c8e5a67641cb1b2af13c3a5ccce83ec07e2c9f/chardet-7.4.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
   name: chardet
   version: 7.4.3

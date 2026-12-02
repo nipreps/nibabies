@@ -125,9 +125,8 @@ jobs:
         name: Build Docker image
         no_output_timeout: 60m
         command: |
-          pyenv local 3
-          python -m pip install -U pip hatch
-          THISVERSION=$( python -m hatch version )
+          pip install uv
+          THISVERSION=$( uvx hatch version )
           if [[ ${THISVERSION:0:1} == "0" ]] ; then
             echo "WARNING: latest git tag could not be found"
             echo "Please, make sure you fetch all tags from upstream with"
@@ -282,19 +281,13 @@ jobs:
     - run:
         name: Build nibabies-wrapper wheel
         command: |
-          pyenv local 3
-          python --version
-          pip install --upgrade pip build
-          python -m build wrapper/
+          pip install uv
+          uv build wrapper/
     - run:
         name: Test nibabies-wrapper (Python 3)
         command: |
-          python --version
-          pip install --upgrade pip
-          pip install wrapper/dist/*.whl
-          which nibabies-wrapper
-          nibabies-wrapper --help
-          nibabies-wrapper --version
+          uvx --from wrapper/dist/*.whl nibabies-wrapper --help
+          uvx --from wrapper/dist/*.whl nibabies-wrapper --version
     - run:
         name: Test nibabies-wrapper (Python 2)
         command: |
@@ -344,11 +337,10 @@ jobs:
     - run:
         name: Setting up test
         command: |
-          pyenv local 3
-          python --version
           mkdir -p /tmp/${DATASET}/derivatives
-          pip install --upgrade pip
-          pip install --upgrade wrapper/
+          pip install uv
+          uv tool install ./wrapper
+          echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
     - run:
         name: Run nibabies anatomical with precomputed derivatives
         no_output_timeout: 2h
@@ -410,8 +402,7 @@ jobs:
     - run:
         name: Verify outputs
         command: |
-          pip install nibabel numpy nitransforms
-          python /tmp/src/nibabies/scripts/check_outputs.py /tmp/${DATASET}/derivatives/nibabies
+          uv run /tmp/src/nibabies/scripts/check_outputs.py /tmp/${DATASET}/derivatives/nibabies
           exit $?
     - run:
         name: Create copy with only T2w data
