@@ -12,13 +12,12 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Image Recognition",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
     "acres",
     "nibabel >= 5.1.0",
@@ -27,7 +26,7 @@ dependencies = [
     "nireports >= 26.0.0",
     "nitime",
     "nitransforms >= 25.0.1",
-    "niworkflows @ git+https://github.com/nipreps/niworkflows.git@master",
+    "niworkflows @ git+https://github.com/nipreps/niworkflows.git@main",
     "numpy >= 2.0",
     "packaging",
     "pandas < 3",
@@ -136,7 +135,7 @@ nibabies = { path = ".", editable = false }
 numpy = ">=2.3"
 
 [tool.pixi.dependencies]
-python = "3.12.*"
+python = "3.13.*"
 nodejs = "20.*"
 mkl = "2024.2.2.*"
 mkl-service = "2.4.2.*"
