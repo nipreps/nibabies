@@ -135,7 +135,7 @@ nibabies = { path = ".", editable = false }
 numpy = ">=2.3"
 
 [tool.pixi.dependencies]
-python = "3.12.*"
+python = "3.13.*"
 nodejs = "20.*"
 mkl = "2024.2.2.*"
 mkl-service = "2.4.2.*"
