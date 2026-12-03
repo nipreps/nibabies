@@ -30,11 +30,11 @@ jobs:
     strategy:
       matrix:
         os: [ 'ubuntu-latest' ]
-        python-version: [ '3.12', '3.13', '3.14' ]
+        python-version: [ '3.13', '3.14' ]
         dependencies: [ 'latest' ]
         include:
         - os: ubuntu-latest
-          python-version: '3.12'
+          python-version: '3.13'
           dependencies: 'min'
 
     env:
