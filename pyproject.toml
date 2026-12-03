@@ -27,7 +27,7 @@ dependencies = [
     "nireports >= 26.0.0",
     "nitime",
     "nitransforms >= 25.0.1",
-    "niworkflows @ git+https://github.com/nipreps/niworkflows.git@master",
+    "niworkflows @ git+https://github.com/nipreps/niworkflows.git@main",
     "numpy >= 2.0",
     "packaging",
     "pandas < 3",
