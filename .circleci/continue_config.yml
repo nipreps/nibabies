@@ -57,6 +57,12 @@ _pull_from_registry: &pull_from_registry
     docker pull localhost:5000/nibabies
     docker tag localhost:5000/nibabies nipreps/nibabies:dev
 
+_pull_test_image_from_registry: &pull_test_image_from_registry
+  name: Pull and tag test image from local registry
+  command: |
+    docker pull localhost:5000/nibabies-test
+    docker tag localhost:5000/nibabies-test nipreps/nibabies:test
+
 _apt_mirror_fallback: &apt_mirror_fallback
   name: Configure apt mirror fallback
   command: |
@@ -142,6 +148,15 @@ jobs:
               --build-arg VCS_REF=`git rev-parse --short HEAD` \
               --build-arg VERSION="${CIRCLE_TAG:-$THISVERSION}" .
     - run:
+        name: Build Docker image (test environment)
+        no_output_timeout: 60m
+        command: |
+          docker buildx build --load --builder builder \
+              --cache-from localhost:5000/nibabies \
+              --cache-from nipreps/nibabies:dev \
+              -t nipreps/nibabies:test \
+              --target test .
+    - run:
         name: Check Docker images (after build)
         command: docker images
     - run:
@@ -157,11 +172,18 @@ jobs:
           set -e
           test "$BUILT_VERSION" = "$THISVERSION"
     - run:
+        name: Check Docker image (test)
+        command: |
+          docker run --rm nipreps/nibabies:test nibabies --version
+          docker run --rm nipreps/nibabies:test pytest --version
+    - run:
         name: Docker push to local registry
         no_output_timeout: 40m
         command: |
           docker tag nipreps/nibabies:dev localhost:5000/nibabies
+          docker tag nipreps/nibabies:test localhost:5000/nibabies-test
           docker push localhost:5000/nibabies
+          docker push localhost:5000/nibabies-test
     - run:
         name: Docker registry garbage collection
         command: |
@@ -270,13 +292,14 @@ jobs:
     - run: *docker_auth
     - run: *setup_docker_registry
     - run: *pull_from_registry
+    - run: *pull_test_image_from_registry
     - run:
         name: Run nibabies tests
         no_output_timeout: 2h
         command: |
           docker run -ti --rm=false \
             -e TEST_READONLY_FILESYSTEM=1 -v $HOME:/home/readonly:ro \
-            --entrypoint="pytest" nipreps/nibabies:dev \
+            --entrypoint="pytest" nipreps/nibabies:test \
             --pyargs nibabies -svx --doctest-modules
     - run:
         name: Build nibabies-wrapper wheel
