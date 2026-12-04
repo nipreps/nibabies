@@ -68,6 +68,15 @@ dev = [
     "pre-commit",
     "python-Levenshtein",
 ]
+doc = [
+    "pydot >= 1.2.3",
+    "sphinx >= 1.8",
+    "sphinx-argparse",
+    "shibuya",
+    "myst_parser",
+    "sphinx-togglebutton",
+    "sphinxcontrib.bibtex",
+]
 test = [
     "coverage[toml] >= 7.6.2",
     "pytest >= 8.3.3",
@@ -109,6 +118,7 @@ dev = ["test", "conda", "latest"]
 min = ["test", "conda", "min"]
 # Use "nibabies" feature for container environment, so it is identifiable
 nibabies = ["production", "container", "telemetry", "conda"]
+docs = ["doc"]
 
 [tool.pixi.pypi-dependencies]
 nibabies = { path = ".", editable = true }
@@ -125,6 +135,14 @@ test = { cmd = "pytest --cov-report term-missing --durations=20 --durations-min=
 # Raise to >=3.15 once pandas < 3 has 3.15 builds or nibabies supports pandas 3.
 [tool.pixi.feature.latest.dependencies]
 python = ">=3.14"
+
+[tool.pixi.feature.doc.dependencies]
+python = "3.14.*"  # h5py has no wheels for newer Pythons
+graphviz = ">=12.2"
+[tool.pixi.feature.doc.pypi-dependencies]
+nibabies-wrapper = { path = "wrapper", editable = true }
+[tool.pixi.feature.doc.tasks]
+docs = "make -C docs html"
 
 [tool.pixi.feature.min]
 solve-strategy = "lowest-direct"
