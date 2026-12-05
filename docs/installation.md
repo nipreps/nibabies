@@ -61,4 +61,5 @@ If you would prefer to install this tool natively, you can refer the [Dockerfile
 As a reasonable minimum for a single subject, our continuous integration uses **4 CPU cores** and **~14 GB of RAM**; additional cores reduce wall-clock time.
 
 When using a container (the recommended installation above), the operating system and every dependency are pinned to an exact version, so there is nothing else to install (image is ~3 GB in size).
-The exact versions shipped in the image are defined in the [Dockerfile](https://github.com/nipreps/nibabies/blob/master/Dockerfile), and the range of Python versions *NiBabies* is continuously tested against is defined in the [test workflow matrix](https://github.com/nipreps/nibabies/blob/master/.github/workflows/pytest.yml).
+The image's Python and conda packages (the `nibabies` pixi environment) are locked in [`pixi.lock`](https://github.com/nipreps/nibabies/blob/master/pixi.lock); the base operating system, FreeSurfer, AFNI and MCRIBS are installed by the [Dockerfile](https://github.com/nipreps/nibabies/blob/master/Dockerfile).
+The supported Python range is set by `requires-python` in [`pyproject.toml`](https://github.com/nipreps/nibabies/blob/master/pyproject.toml) and tested continuously in the `min` (oldest Python, lowest dependencies) and `dev` (newest Python) pixi environments.
