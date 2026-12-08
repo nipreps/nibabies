@@ -9,13 +9,12 @@ build:
   jobs:
     post_checkout:
     - git fetch --unshallow
-
-python:
-  install:
-  - requirements: docs/requirements.txt
-  - method: pip
-    path: .
-    extra_requirements:
-    - doc
-  - method: pip
-    path: wrapper/
+    create_environment:
+    - asdf plugin add pixi
+    - asdf install pixi 0.86.0
+    - asdf global pixi 0.86.0
+    install:
+    - pixi install -e docs --locked
+    build:
+      html:
+      - pixi run -e docs sphinx-build -T -b html docs $READTHEDOCS_OUTPUT/html

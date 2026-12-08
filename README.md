@@ -1,6 +1,6 @@
 # *NiBabies*: A robust preprocessing workflow tailored for neonate and infant MRI
 
-[![github](https://github.com/nipreps/nibabies/actions/workflows/pytest.yml/badge.svg)](https://github.com/nipreps/nibabies/actions)
+[![github](https://github.com/nipreps/nibabies/actions/workflows/test.yml/badge.svg)](https://github.com/nipreps/nibabies/actions)
 [![circle](https://circleci.com/gh/nipreps/nibabies/tree/master.svg?style=shield)](https://circleci.com/gh/nipreps/nibabies/tree/master)
 [![dockerhub](https://img.shields.io/badge/docker-nipreps/nibabies-brightgreen.svg?logo=docker&style=flat)](https://hub.docker.com/r/nipreps/nibabies/tags/)
 [![coverage](https://codecov.io/gh/nipreps/nibabies/branch/master/graph/badge.svg)](https://app.codecov.io/gh/nipreps/nibabies/branch/master)

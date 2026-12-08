@@ -38,7 +38,7 @@ ARG BASE_IMAGE=ubuntu:jammy-20240405
 #   - ants, connectome-workbench (via conda-forge)
 #   - ...
 #
-FROM ghcr.io/prefix-dev/pixi:0.70.0 AS build
+FROM ghcr.io/prefix-dev/pixi:0.86.0 AS build
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
                     ca-certificates \
@@ -51,14 +51,24 @@ RUN pixi config set --global run-post-link-scripts insecure
 RUN mkdir /app
 COPY pixi.lock pyproject.toml /app
 WORKDIR /app
-RUN --mount=type=cache,target=/root/.cache/rattler pixi install -e nibabies --frozen --skip nibabies
+RUN --mount=type=cache,target=/root/.cache/rattler pixi install -e nibabies -e dev --frozen --skip nibabies
 RUN --mount=type=cache,target=/root/.npm pixi run --as-is -e nibabies npm install -g svgo@^3.2.0 bids-validator@1.14.10
 # Note that PATH gets hard-coded. Remove it and re-apply in final image
 RUN pixi shell-hook -e nibabies --as-is | grep -v PATH > /shell-hook.sh
+RUN pixi shell-hook -e dev --as-is | grep -v PATH > /dev-shell-hook.sh
 
 # Finally, install the package
 COPY . /app
-RUN --mount=type=cache,target=/root/.cache/rattler pixi install -e nibabies --frozen
+RUN --mount=type=cache,target=/root/.cache/rattler pixi install -e nibabies -e dev --frozen
+
+#
+# Pre-fetch templates
+#
+FROM ghcr.io/astral-sh/uv:python3.14-alpine AS templates
+ENV TEMPLATEFLOW_HOME="/templateflow"
+RUN uv pip install --system templateflow
+COPY scripts/fetch_templates.py /fetch_templates.py
+RUN python /fetch_templates.py
 
 # Older Python to support legacy MCRIBS
 FROM python:3.6.15-slim AS pyenv
@@ -100,7 +110,7 @@ RUN mkdir -p /opt/afni-latest \
         -name "3dvolreg" \) -delete
 
 # Main container
-FROM ${BASE_IMAGE} AS nibabies
+FROM ${BASE_IMAGE} AS base
 ENV DEBIAN_FRONTEND="noninteractive" \
     LANG="en_US.UTF-8" \
     LC_ALL="en_US.UTF-8"
@@ -203,20 +213,10 @@ WORKDIR /home/nibabies
 ENV HOME="/home/nibabies" \
     LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH}"
 
-# Install the pixi environment built above
-COPY --from=build /app/.pixi/envs/nibabies /app/.pixi/envs/nibabies
-COPY --from=build /shell-hook.sh /shell-hook.sh
-RUN cat /shell-hook.sh >> $HOME/.bashrc
-ENV PATH="/app/.pixi/envs/nibabies/bin:$PATH" \
-    CPATH="/app/.pixi/envs/nibabies/include" \
-    LD_LIBRARY_PATH="/app/.pixi/envs/nibabies/lib:${LD_LIBRARY_PATH}" \
-    CONDA_PYTHON="/app/.pixi/envs/nibabies/bin/python"
-
 # FSL environment
 ENV LANG="C.UTF-8" \
     LC_ALL="C.UTF-8" \
     PYTHONNOUSERSITE=1 \
-    FSLDIR="/app/.pixi/envs/nibabies" \
     FSLOUTPUTTYPE="NIFTI_GZ" \
     FSLMULTIFILEQUIT="TRUE" \
     FSLLOCKDIR="" \
@@ -227,15 +227,10 @@ ENV LANG="C.UTF-8" \
 # Unless otherwise specified each process should only use one thread - nipype
 # will handle parallelization
 ENV MKL_NUM_THREADS=1 \
-    OMP_NUM_THREADS=1 \
-    IS_DOCKER_8395080871=1
+    OMP_NUM_THREADS=1
 
-# Precaching atlases (templateflow is provided by the pixi environment)
-COPY scripts/fetch_templates.py fetch_templates.py
-RUN ${CONDA_PYTHON} fetch_templates.py && \
-    rm fetch_templates.py && \
-    find $HOME/.cache/templateflow -type d -exec chmod go=u {} + && \
-    find $HOME/.cache/templateflow -type f -exec chmod go=u {} +
+# Precached atlases
+COPY --link --from=templates /templateflow /home/nibabies/.cache/templateflow
 
 # Facilitate Apptainer use
 RUN find $HOME -type d -exec chmod go=u {} + && \
@@ -244,6 +239,33 @@ RUN find $HOME -type d -exec chmod go=u {} + && \
     ldconfig
 
 WORKDIR /tmp
+
+FROM base AS test
+
+COPY --link --from=build /app/.pixi/envs/dev /app/.pixi/envs/dev
+# The editable install puts /app on sys.path, so it needs the source there
+COPY --link --from=build /app/nibabies /app/nibabies
+COPY --link --from=build /dev-shell-hook.sh /shell-hook.sh
+RUN cat /shell-hook.sh >> $HOME/.bashrc
+ENV PATH="/app/.pixi/envs/dev/bin:$PATH" \
+    CPATH="/app/.pixi/envs/dev/include" \
+    LD_LIBRARY_PATH="/app/.pixi/envs/dev/lib:${LD_LIBRARY_PATH}" \
+    FSLDIR="/app/.pixi/envs/dev"
+
+FROM base AS nibabies
+
+# Install the pixi environment built above
+COPY --link --from=build /app/.pixi/envs/nibabies /app/.pixi/envs/nibabies
+COPY --link --from=build /shell-hook.sh /shell-hook.sh
+RUN cat /shell-hook.sh >> $HOME/.bashrc
+ENV PATH="/app/.pixi/envs/nibabies/bin:$PATH" \
+    CPATH="/app/.pixi/envs/nibabies/include" \
+    LD_LIBRARY_PATH="/app/.pixi/envs/nibabies/lib:${LD_LIBRARY_PATH}" \
+    FSLDIR="/app/.pixi/envs/nibabies"
+
+# For detecting the container
+ENV IS_DOCKER_8395080871=1
+
 ARG BUILD_DATE
 ARG VCS_REF
 ARG VERSION

@@ -12,33 +12,32 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Image Recognition",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
-    "acres",
-    "nibabel >= 5.1.0",
+    "acres >= 0.5.0",
+    "nibabel >= 5.3.0",
     "nipost[bids] >= 0.1.0",
-    "nipype >= 1.9.0",
+    "nipype >= 1.12.0",
     "nireports >= 26.0.0",
-    "nitime",
+    "nitime >= 0.12",
     "nitransforms >= 25.0.1",
-    "niworkflows @ git+https://github.com/nipreps/niworkflows.git@master",
-    "numpy >= 2.0",
-    "packaging",
-    "pandas < 3",
-    "psutil >= 5.4",
-    "pybids >= 0.15.0",
-    "requests",
+    "niworkflows @ git+https://github.com/nipreps/niworkflows.git@main",
+    "numpy >= 2.2",
+    "packaging >= 25.0",
+    "pandas >= 2.3, < 3",
+    "psutil >= 7.0",
+    "pybids >= 0.21",
+    "requests >= 2.32.4",
     "sdcflows @ git+https://github.com/nipreps/sdcflows.git@main",
-    "smriprep @ git+https://github.com/nipreps/smriprep.git@master",
-    "tedana >= 25.1.0",
+    "smriprep @ git+https://github.com/nipreps/smriprep.git@main",
+    "tedana >= 26.0.0",
     "templateflow >= 25.0.3",
-    "toml",
+    "toml >= 0.10",
 ]
 dynamic = ["version"]
 
@@ -54,8 +53,20 @@ container = [
     "datalad",
     "datalad-osf",
 ]
+duecredit = ["duecredit"]
+telemetry = ["migas >= 0.5.0"]
+# Aliases
+all = ["nibabies[telemetry]"]
+
+[project.scripts]
+nibabies = "nibabies.cli.run:main"
+nibabies-mcribs = "nibabies.cli.mcribs:main"
+
+[dependency-groups]
 dev = [
+    "fuzzywuzzy",
     "pre-commit",
+    "python-Levenshtein",
 ]
 doc = [
     "pydot >= 1.2.3",
@@ -66,27 +77,13 @@ doc = [
     "sphinx-togglebutton",
     "sphinxcontrib.bibtex",
 ]
-duecredit = ["duecredit"]
-maint = [
-    "fuzzywuzzy",
-    "python-Levenshtein",
-]
 test = [
-    "coverage[toml]",
-    "pytest",
-    "pytest-cov",
-    "pytest-env",
-    "pytest-xdist",
+    "coverage[toml] >= 7.6.2",
+    "pytest >= 8.3.3",
+    "pytest-cov >= 6.0.0",
+    "pytest-env >= 1.1.4",
+    "pytest-xdist >= 3.7.0",
 ]
-telemetry = ["migas >= 0.4.0"]
-# Aliases
-docs = ["nibabies[doc]"]
-tests = ["nibabies[test]"]
-all = ["nibabies[dev,doc,maint,telemetry,test]"]
-
-[project.scripts]
-nibabies = "nibabies.cli.run:main"
-nibabies-mcribs = "nibabies.cli.mcribs:main"
 
 [tool.hatch.metadata]
 allow-direct-references = true
@@ -116,52 +113,74 @@ platforms = ["linux-64"]
 FSLDIR = "$CONDA_PREFIX"
 
 [tool.pixi.environments]
-# Local installs will use editable
-default = { features = ["editable"], solve-group = "default" }
-test = { features = ["editable", "test"], solve-group = "default" }
-# Use "nibabies" feature for production environment, so it is identifiable.
-# Includes "test" because the shipped image runs pytest in-container (CircleCI uses
-# `docker run --entrypoint=pytest nibabies:dev`); fMRIPrep instead ships a separate
-# test image. Revisit if/when nibabies splits a dedicated test image.
-nibabies = { features = ["production", "container", "telemetry", "test"], solve-group = "production" }
+default = ["production", "conda"]  # "bare-metal"
+dev = ["test", "conda", "latest"]
+min = ["test", "conda", "min"]
+# Use "nibabies" feature for container environment, so it is identifiable
+nibabies = ["production", "container", "telemetry", "conda"]
+docs = ["doc"]
 
-[tool.pixi.feature.editable.pypi-dependencies]
+[tool.pixi.pypi-dependencies]
 nibabies = { path = ".", editable = true }
 [tool.pixi.feature.production.pypi-dependencies]
 nibabies = { path = ".", editable = false }
 
 [tool.pixi.tasks]
 
-[tool.pixi.pypi-options.dependency-overrides]
-numpy = ">=2.3"
+[tool.pixi.feature.test.tasks]
+fetch-templates = "python scripts/fetch_templates.py"
+test = { cmd = "pytest --cov-report term-missing --durations=20 --durations-min=1.0 -n auto", depends-on = ["fetch-templates"] }
 
-[tool.pixi.dependencies]
-python = "3.12.*"
-nodejs = "20.*"
-mkl = "2024.2.2.*"
-mkl-service = "2.4.2.*"
-numpy = "2.3.*"
-scipy = "1.15.*"
-matplotlib = "3.10.*"
-pandas = "2.3.*"
-h5py = "3.14.*"
-nitime = "0.11.*"
-scikit-image = "0.25.*"
-scikit-learn = "1.7.*"
-ants = "2.6.*"
-connectome-workbench-cli = { version = "2.0.*", build = "*qt6*" }
-fsl-bet2 = "2111.8.*"
-fsl-flirt = "2111.4.*"
-fsl-fast4 = "2111.3.*"
-fsl-fugue = "2201.5.*"
-fsl-mcflirt = "2111.0.*"
-fsl-miscmaths = "2412.4.*"
-fsl-topup = "2203.5.*"
-graphviz = "12.2.*"
-pandoc = "3.7.*"
+# Newest Python for dev; without this floor the solver falls back to 3.13.
+# Raise to >=3.15 once pandas < 3 has 3.15 builds or nibabies supports pandas 3.
+[tool.pixi.feature.latest.dependencies]
+python = ">=3.14"
+
+[tool.pixi.feature.doc.dependencies]
+python = "3.14.*"  # h5py has no wheels for newer Pythons
+graphviz = ">=12.2"
+[tool.pixi.feature.doc.pypi-dependencies]
+nibabies-wrapper = { path = "wrapper", editable = true }
+[tool.pixi.feature.doc.tasks]
+docs = "make -C docs html"
+
+[tool.pixi.feature.min]
+solve-strategy = "lowest-direct"
+[tool.pixi.feature.min.dependencies]
+python = "3.13.*"
+
+[tool.pixi.feature.conda.dependencies]
+ants = ">=2.6"
+connectome-workbench-cli = { version = ">=2.0", build = "*qt6*" }
+fsl-avwutils = ">=2209.3"  # fslmaths
+fsl-bet2 = ">=2111.8"
+fsl-flirt = ">=2111.4"
+fsl-fast4 = ">=2111.3"
+fsl-fugue = ">=2201.5"
+fsl-mcflirt = ">=2111.0"
+fsl-miscmaths = ">=2412.4"
+fsl-topup = ">=2203.5"
+graphviz = ">=12.2"
+pandoc = ">=3.7"
+# Installed from conda as dependencies of conda packages; keep in sync with
+# project.dependencies so the min environment can resolve with lowest-direct
+nibabel = ">=5.3"
+numpy = ">=2.2"
+packaging = ">=25.0"
+pandas = ">=2.3,<3"
+nitime = ">=0.12"
+# Imported but not declared, and built against numpy (SPEC 0 floors)
+matplotlib = ">=3.10"
+scipy = ">=1.15"
+scikit-image = ">=0.25"
+scikit-learn = ">=1.6"
+# Indirect dependencies, but built against numpy (SPEC 0 floors)
+h5py = ">=3.13"
 
 [tool.pixi.feature.container.dependencies]
+python = "3.14.*"
 git = "*"
+nodejs = ">=20"
 
 [tool.pixi.feature.container.pypi-dependencies]
 git-annex = ">=10.20250721"
@@ -172,6 +191,43 @@ git-annex = ">=10.20250721"
 
 [tool.black]
 exclude = ".*"
+
+[tool.tox]
+requires = ["tox>=4.22", "tox-uv"]
+env_list = ["py313-pre", "py314-pre", "py315-pre"]
+skip_missing_interpreters = true
+
+[tool.tox.env_run_base]
+description = "Pytest with coverage against pre-release dependencies"
+pip_pre = true
+pass_env = [
+    # getpass.getuser() sources for Windows:
+    "LOGNAME",
+    "USER",
+    "LNAME",
+    "USERNAME",
+    # Pass user color preferences through
+    "PY_COLORS",
+    "FORCE_COLOR",
+    "NO_COLOR",
+    "CLICOLOR",
+    "CLICOLOR_FORCE",
+    "PYTHON_GIL",
+]
+dependency_groups = ["test"]
+commands_pre = [["python", "scripts/fetch_templates.py"]]
+commands = [[
+    "pytest",
+    "--cov-report=term-missing",
+    "--durations=20",
+    "--durations-min=1.0",
+    { replace = "posargs", default = ["-n", "auto"], extend = true },
+]]
+
+[tool.tox.env_run_base.set_env]
+PIP_EXTRA_INDEX_URL = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple"
+UV_INDEX = "https://pypi.anaconda.org/scientific-python-nightly-wheels/simple"
+UV_INDEX_STRATEGY = "unsafe-best-match"
 
 [tool.pytest.ini_options]
 minversion = "6"
