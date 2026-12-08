@@ -24,4 +24,4 @@ jobs:
         with:
           bot-name: nipreps[bot]
           bot-email: bot@nipreps.org
-          update: nireports niworkflows sdcflows smriprep
+          update: nireports niworkflows sdcflows smriprep nipost
