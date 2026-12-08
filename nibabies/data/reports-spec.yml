@@ -45,7 +45,7 @@ sections:
     caption: Inhomogeneities of the <em>B<sub>0</sub></em> field introduce (oftentimes severe) spatial distortions along the phase-encoding direction of the image. Utilizing two or more images with different phase-encoding polarities (PEPolar) or directions, it is possible to estimate the inhomogeneity of the field. The plot below shows a reference EPI (echo-planar imaging) volume generated using two or more EPI images with varying phase-encoding blips.
     description: Hover on the panels with the mouse pointer to also visualize the intensity of the inhomogeneity of the field in Hertz.
     static: false
-    subtitle: "Preprocessed estimation with varying Phase-Endocing (PE) blips"
+    subtitle: "Preprocessed estimation with varying Phase-Encoding (PE) blips"
   - bids: {datatype: figures, desc: anat, suffix: fieldmap}
     caption: Inhomogeneities of the <em>B<sub>0</sub></em> field introduce (oftentimes severe) spatial distortions along the phase-encoding direction of the image. Utilizing an <em>anatomically-correct</em> acquisition (for instance, T1w or T2w), it is possible to estimate the inhomogeneity of the field by means of nonlinear registration. The plot below shows a reference EPI (echo-planar imaging) volume generated using two or more EPI images with the same PE encoding, after alignment to the anatomical scan.
     description: Hover on the panels with the mouse pointer to also visualize the intensity of the inhomogeneity of the field in Hertz.

@@ -166,7 +166,7 @@ def _select_frames(
 
     if start_frame >= img_len:
         warnings.warn(
-            f'Caculating the BOLD reference starting on frame {start_frame} but only {img_len} '
+            f'Calculating the BOLD reference starting on frame {start_frame} but only {img_len} '
             'volumes in BOLD file, so using last volume.',
             stacklevel=1,
         )
