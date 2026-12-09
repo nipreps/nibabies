@@ -171,7 +171,7 @@ def init_jlf_wf(
     apply_template = pe.MapNode(
         ApplyTransforms(
             dimension=3,
-            interpolation='NearestNeighbor',
+            interpolation='LanczosWindowedSinc',
             float=True,
         ),
         iterfield=['transforms', 'input_image'],
