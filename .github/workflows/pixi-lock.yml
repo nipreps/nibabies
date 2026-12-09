@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: nipreps/pixi-lock-action/check@8cf286e50ea910864a8b97d6e79afb5c51eed859 # 1.1.0
         with:
-          pixi-version: 0.86.0
+          pixi-version: v0.86.0
           bot-name: nipreps[bot]
           bot-email: bot@nipreps.org
           update: nireports niworkflows sdcflows smriprep nipost
