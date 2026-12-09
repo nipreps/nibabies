@@ -6,14 +6,10 @@ from .. import config
 
 def main():
     """Entry point."""
-    import gc
     import os
-    import sys
-    from pathlib import Path
+    from contextlib import nullcontext
 
-    from ..utils.bids import write_bidsignore, write_derivative_description
     from .parser import parse_args
-    from .workflow import build_boilerplate, build_workflow
 
     _cwd = os.getcwd()
 
@@ -27,10 +23,25 @@ def main():
 
     # collect and submit telemetry information
     # if `--notrack` is specified, nothing is done.
+    telemetry_tracker = nullcontext()
     if not config.execution.notrack and not config.execution.debug:
         from nibabies.utils.telemetry import setup_migas
 
-        setup_migas()
+        telemetry_tracker = setup_migas(init_ping=True)
+
+    with telemetry_tracker:
+        _run(_cwd)
+
+
+def _run(_cwd):
+    """Build and run the workflow, then exit with its status."""
+    import gc
+    import os
+    import sys
+    from pathlib import Path
+
+    from ..utils.bids import write_bidsignore, write_derivative_description
+    from .workflow import build_boilerplate, build_workflow
 
     if 'participant' in config.workflow.analysis_level:
         _pool = None
