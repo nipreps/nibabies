@@ -842,7 +842,8 @@ def init_infant_anat_fit_wf(
     anat_tpms = images.get(f'{anat}_tpms')
     anat_aseg = images.get(f'{anat}_aseg')
 
-    seg_method = 'jlf' if config.execution.segmentation_atlases_dir else 'fast'
+    seg_method = 'jlf' if segmentation_atlases else 'fast'
+    has_aseg = bool(anat_aseg)
 
     if anat_aseg:
         LOGGER.info('ANAT Found precomputed anatomical segmentation')
@@ -866,6 +867,7 @@ def init_infant_anat_fit_wf(
             sloppy=sloppy,
             method=seg_method,
             image_type=reference_anat,
+            jlf_template_dir=segmentation_atlases,
             omp_nthreads=omp_nthreads,
             has_aseg=bool(anat_aseg),
         )
@@ -882,6 +884,7 @@ def init_infant_anat_fit_wf(
             workflow.connect(aseg_buffer, 'anat_aseg', segmentation_wf, 'inputnode.anat_aseg')
         elif seg_method == 'jlf':
             workflow.connect(segmentation_wf, 'outputnode.anat_aseg', aseg_buffer, 'anat_aseg')
+            has_aseg = True
             # TODO: datasink aseg
 
         if not anat_dseg:
@@ -1080,7 +1083,7 @@ def init_infant_anat_fit_wf(
         LOGGER.info('ANAT Stage 6: Preparing M-CRIB-S reconstruction workflow')
         surface_recon_wf = init_mcribs_surface_recon_wf(
             omp_nthreads=omp_nthreads,
-            use_aseg=bool(anat_aseg),
+            use_aseg=has_aseg,
             precomputed=precomputed,
             mcribs_dir=str(config.execution.mcribs_dir),
         )
@@ -1147,10 +1150,10 @@ def init_infant_anat_fit_wf(
                 age_months=age_months,
                 precomputed=precomputed,
                 omp_nthreads=omp_nthreads,
-                use_aseg=bool(anat_aseg),
+                use_aseg=has_aseg,
             )
 
-            if anat_aseg:
+            if has_aseg:
                 workflow.connect(aseg_buffer, 'anat_aseg', surface_recon_wf, 'inputnode.in_aseg')
 
         # Force use of the T1w image
@@ -1790,7 +1793,8 @@ def init_infant_single_anat_fit_wf(
             apply_mask.inputs.in_mask = anat_mask
 
     # Stage 3: Segmentation
-    seg_method = 'jlf' if config.execution.segmentation_atlases_dir else 'fast'
+    seg_method = 'jlf' if segmentation_atlases else 'fast'
+    has_aseg = bool(anat_aseg)
     if anat_aseg:
         LOGGER.info('ANAT Found precomputed anatomical segmentation')
         # Ensure compatibility with anatomical template
@@ -1813,6 +1817,7 @@ def init_infant_single_anat_fit_wf(
             sloppy=sloppy,
             method=seg_method,
             image_type=reference_anat,
+            jlf_template_dir=segmentation_atlases,
             omp_nthreads=omp_nthreads,
             has_aseg=bool(anat_aseg),
         )
@@ -1829,6 +1834,7 @@ def init_infant_single_anat_fit_wf(
             workflow.connect(aseg_buffer, 'anat_aseg', segmentation_wf, 'inputnode.anat_aseg')
         elif seg_method == 'jlf':
             workflow.connect(segmentation_wf, 'outputnode.anat_aseg', aseg_buffer, 'anat_aseg')
+            has_aseg = True
             # TODO: datasink aseg
 
         if not anat_dseg:
@@ -2030,7 +2036,7 @@ def init_infant_single_anat_fit_wf(
         LOGGER.info('ANAT Stage 5: Preparing M-CRIB-S reconstruction workflow')
         surface_recon_wf = init_mcribs_surface_recon_wf(
             omp_nthreads=omp_nthreads,
-            use_aseg=bool(anat_aseg),
+            use_aseg=has_aseg,
             precomputed=precomputed,
             mcribs_dir=str(config.execution.mcribs_dir),
         )
@@ -2084,10 +2090,10 @@ def init_infant_single_anat_fit_wf(
                 age_months=age_months,
                 precomputed=precomputed,
                 omp_nthreads=omp_nthreads,
-                use_aseg=bool(anat_aseg),
+                use_aseg=has_aseg,
             )
 
-            if anat_aseg:
+            if has_aseg:
                 workflow.connect(aseg_buffer, 'anat_aseg', surface_recon_wf, 'inputnode.in_aseg')
 
         workflow.connect([

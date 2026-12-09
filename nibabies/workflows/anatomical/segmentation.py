@@ -110,7 +110,7 @@ def init_segmentation_wf(
         )
 
         workflow.connect([
-            (inputnode, jlf_wf, [('inputnode.anat_brain', 'inputnode.anat_brain')]),
+            (inputnode, jlf_wf, [('anat_brain', 'inputnode.anat_brain')]),
             (jlf_wf, aseg_buffer, [('outputnode.anat_aseg', 'anat_aseg')]),
         ])  # fmt:skip
 
@@ -141,15 +141,15 @@ def init_jlf_wf(
 ):
     workflow = Workflow(name=name)
     inputnode = pe.Node(niu.IdentityInterface(fields=['anat_brain']), name='inputnode')
-    outputnode = pe.Node(niu.IdentityInterface(fields=['anat_aseg']))
+    outputnode = pe.Node(niu.IdentityInterface(fields=['anat_aseg']), name='outputnode')
 
     jlf_templates = _parse_jlf_templates(
         jlf_template_dir,
         image_type=image_type,
         max_templates=max_templates,
     )
-    segmentations = jlf_templates.keys()
-    references = jlf_templates.values()
+    segmentations = list(jlf_templates.keys())
+    references = list(jlf_templates.values())
 
     workflow.__desc__ = (
         f'The {image_type} image was registered to {len(segmentations)} templates for '
@@ -164,7 +164,6 @@ def init_jlf_wf(
         name='norm_templates',
         iterfield=['moving_image'],
         n_procs=omp_nthreads,
-        mem_gb=config.DEFAULT_MEMORY_MIN_GB,
     )
     norm_templates.inputs.moving_image = references
     norm_templates.inputs.float = True
@@ -175,10 +174,10 @@ def init_jlf_wf(
             interpolation='NearestNeighbor',
             float=True,
         ),
-        iterfield=['transform', 'input_image'],
+        iterfield=['transforms', 'input_image'],
         name='apply_template',
     )
-    apply_template.inputs.input_image = norm_templates
+    apply_template.inputs.input_image = references
 
     apply_seg = pe.MapNode(
         ApplyTransforms(dimension=3, interpolation='MultiLabel'),
