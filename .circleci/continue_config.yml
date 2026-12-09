@@ -203,13 +203,14 @@ jobs:
     !!merge <<: *python_defaults
     working_directory: /home/circleci/data
     steps:
+    - run:
+        name: Compute data cache period
+        # Weekly key re-saves the cache before CircleCI's 15-day expiry; prefix fallback avoids re-cloning
+        command: date -u +%G-W%V > /tmp/data-cache-period
     - restore_cache:
         keys:
-        - data-v1-{{ .Branch }}-{{ .Revision }}
-        - data-v1--{{ .Revision }}
-        - data-v1-{{ .Branch }}-
-        - data-v1-master-
-        - data-v1-
+        - data-v1-bcp-{{ checksum "/tmp/data-cache-period" }}
+        - data-v1-bcp-
     - run:
         name: Install datalad + git-annex
         command: |
@@ -235,7 +236,7 @@ jobs:
             echo "Reusing cached data"
           fi
     - save_cache:
-        key: data-v0-{{ .Branch }}-{{ .Revision }}
+        key: data-v1-bcp-{{ checksum "/tmp/data-cache-period" }}
         paths:
         - /tmp/data
     - run:
@@ -267,6 +268,7 @@ jobs:
         paths:
         - fslicense
         - bcp/nipype.cfg
+        - data-cache-period
 
   test_pytest:
     !!merge <<: *machine_defaults
@@ -284,9 +286,6 @@ jobs:
         paths:
         - /tmp/docker
         - /tmp/images
-    - restore_cache:
-        keys:
-        - data-v0-{{ .Branch }}-{{ .Revision }}
     - run: *apt_mirror_fallback
     - docker/install-docker-credential-helper
     - run: *docker_auth
@@ -344,7 +343,8 @@ jobs:
         - /tmp/images
     - restore_cache:
         keys:
-        - data-v0-{{ .Branch }}-{{ .Revision }}
+        - data-v1-bcp-{{ checksum "/tmp/data-cache-period" }}
+        - data-v1-bcp-
     - restore_cache:
         keys:
         - bcp-anat-v0-{{ .Branch }}-{{ .Revision }}
