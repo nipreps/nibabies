@@ -1,6 +1,3 @@
-# emacs: -*- mode: python; py-indent-offset: 4; indent-tabs-mode: nil -*-
-# vi: set ft=python sts=4 ts=4 sw=4 et:
-#
 # Copyright The NiPreps Developers <nipreps@gmail.com>
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,6 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+#
+# We support and encourage derived works from this project, please read
+# about our expectations at
+#
+#     https://www.nipreps.org/community/licensing/
 #
 """
 BOLD template creation workflow.
@@ -110,7 +112,7 @@ def init_bold_template_wf(
         StructuralReference(
             auto_detect_sensitivity=True,
             initial_timepoint=1,
-            intensity_scaling=False,
+            intensity_scaling=True,
             subsample_threshold=200,
             fixed_timepoint=not unbiased,
             no_iteration=not unbiased,

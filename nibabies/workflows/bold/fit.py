@@ -477,11 +477,11 @@ def init_bold_fit_wf(
             niu.Merge(3), name='coreg_ref_source_files', run_without_submitting=True
         )
 
-        ds_coreg_boldref_wf = init_ds_boldref_wf(
+        ds_run_boldref_wf = init_ds_boldref_wf(
             source_file=bold_file,
             output_dir=config.execution.nibabies_dir,
             space='run',
-            name='ds_coreg_boldref_wf',
+            name='ds_run_boldref_wf',
         )
         ds_boldmask_wf = init_ds_boldmask_wf(
             source_file=bold_file,
@@ -494,9 +494,9 @@ def init_bold_fit_wf(
         workflow.connect([
             (fmapref_buffer, enhance_boldref_wf, [('out', 'inputnode.in_file')]),
             (fmapref_buffer, coreg_ref_source_files, [('out', 'in1')]),
-            (coreg_ref_source_files, ds_coreg_boldref_wf, [('out', 'inputnode.source_files')]),
-            (ds_coreg_boldref_wf, regref_buffer, [('outputnode.boldref', 'boldref')]),
-            (ds_coreg_boldref_wf, ds_boldmask_wf, [('outputnode.boldref', 'inputnode.source_files')]),
+            (coreg_ref_source_files, ds_run_boldref_wf, [('out', 'inputnode.source_files')]),
+            (ds_run_boldref_wf, regref_buffer, [('outputnode.boldref', 'boldref')]),
+            (ds_run_boldref_wf, ds_boldmask_wf, [('outputnode.boldref', 'inputnode.source_files')]),
             (ds_boldmask_wf, regref_buffer, [('outputnode.boldmask', 'boldmask')]),
         ])  # fmt:skip
 
@@ -543,10 +543,10 @@ def init_bold_fit_wf(
                     ('readout_time', 'ro_time'),
                     ('pe_direction', 'pe_dir'),
                 ]),
-                (unwarp_boldref, ds_coreg_boldref_wf, [
+                (unwarp_boldref, ds_run_boldref_wf, [
                     ('out_file', 'inputnode.boldref'),
                 ]),
-                (ds_coreg_boldref_wf, skullstrip_bold_wf, [
+                (ds_run_boldref_wf, skullstrip_bold_wf, [
                     ('outputnode.boldref', 'inputnode.in_file'),
                 ]),
                 (skullstrip_bold_wf, ds_boldmask_wf, [
@@ -566,7 +566,7 @@ def init_bold_fit_wf(
 
         else:
             workflow.connect([
-                (enhance_boldref_wf, ds_coreg_boldref_wf, [
+                (enhance_boldref_wf, ds_run_boldref_wf, [
                     ('outputnode.bias_corrected_file', 'inputnode.boldref'),
                 ]),
                 (enhance_boldref_wf, ds_boldmask_wf, [
