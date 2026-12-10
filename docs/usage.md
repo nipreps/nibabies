@@ -117,7 +117,8 @@ To disable the upsampling, use the `--no-bold-coreg-upsample` flag.
 The full transform chain applied during resampling is therefore:
 `bold volume → run boldref (HMC) → boldref (run2boldref) → T1w (boldref2anat) → standard space (anat2std)`.
 
-If `--bold-coreg-level session` is selected, NiBabies will first validate whether all runs can contribute to a common session template. If the data are incompatible (for example, when only some runs have SDC applied, when all runs are SDC-less but have mixed phase-encoding directions, or when runs were acquired at differing voxel sizes), NiBabies falls back to `run`-level coregistration instead.
+If `session` is selected, *NiBabies* first validates whether all runs can contribute to a common template.
+If the data are incompatible (for example, when only some runs have SDC applied, when all runs are SDC-less but have mixed phase-encoding directions, or when the runs were acquired at differing voxel sizes), *NiBabies* raises an error identifying the offending runs.
 
 :::{admonition} Output spaces and template-space BOLD
 :class: tip

@@ -836,14 +836,16 @@ tasks and sessions), the following preprocessing was performed.
         # First check if common template is possible
         from nibabies.utils.bids import is_valid_bold_template
 
-        if not is_valid_bold_template(bold_runs, estimator_map, config.execution.layout):
-            bold_refs = '\n'.join(f'  - {listify(series)[0]}' for series in bold_runs)
+        if len(bold_runs) > 1 and not is_valid_bold_template(
+            bold_runs, estimator_map, config.execution.layout
+        ):
+            offending = '\n'.join(f'  - {listify(series)[0]}' for series in bold_runs)
             raise RuntimeError(
-                'Error when creating BOLD coregistration template: '
-                'Either only some runs have SDC applied, all are SDC-less '
-                'runs but contain multiple phase-encoding directions, '
-                'or the runs were acquired at differing voxel sizes.\n'
-                f'BOLD runs:\n{bold_refs}'
+                'Cannot build a BOLD coregistration template for '
+                f'--bold-coreg-level {bold_coreg_level}: either only some runs have '
+                'SDC applied, SDC-less runs have differing phase-encoding '
+                'directions, or the runs were acquired at differing voxel sizes.'
+                f'\nBOLD runs:\n{offending}'
             )
 
     functional_caches = []
