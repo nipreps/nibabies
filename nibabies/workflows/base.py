@@ -966,7 +966,6 @@ tasks and sessions), the following preprocessing was performed.
                     'run_boldref',
                     'run_mask',
                     'run2anat_xfm',
-                    'boldref_template',
                 ],
             ),
             name=f'boldref_buffer_{bold_id}',
@@ -1097,7 +1096,6 @@ tasks and sessions), the following preprocessing was performed.
             (select_run2template, boldref_buffer, [('out', 'run2template_xfm')]),
             (select_template2anat, boldref_buffer, [('out', 'template2anat_xfm')]),
             (select_run2anat, boldref_buffer, [('out', 'run2anat_xfm')]),
-            (bold_anat_coreg_wf, boldref_buffer, [('outputnode.boldref_template', 'boldref_template')]),
             (select_fallback, func_fit_summary, [('out', 'fallback')]),
         ])  # fmt:skip
 
@@ -1116,7 +1114,6 @@ tasks and sessions), the following preprocessing was performed.
             fallback_total_readout_time=config.workflow.fallback_total_readout_time,
             spaces=spaces,
             reference_anat=reference_anat,
-            coreg_space=bold_coreg_level,
             tpms_from_aseg=tpms_from_aseg,
             name=f'bold_apply_{bold_id}_wf',
         )
@@ -1149,7 +1146,6 @@ tasks and sessions), the following preprocessing was performed.
                 ('run_boldref', 'inputnode.run_boldref'),
                 ('run_mask', 'inputnode.run_mask'),
                 ('run2anat_xfm', 'inputnode.run2anat_xfm'),
-                ('boldref_template', 'inputnode.boldref_template'),
             ]),
         ])  # fmt:skip
 

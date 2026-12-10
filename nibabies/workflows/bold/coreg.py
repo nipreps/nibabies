@@ -24,16 +24,12 @@ INPUT_FIELDS = [
     'subject_id',
     'fsnative2anat_xfm',
 ]
-# ``boldref_template`` is a NiBabies-specific output (scalar session template
-# reference) consumed by the boldref-template resampling workflow. It is unset
-# at run level.
 OUTPUT_FIELDS = [
     'template_boldrefs',
     'run2template_xfms',
     'template2anat_xfms',
     'run2anat_xfms',
     'fallbacks',
-    'boldref_template',
 ]
 ANAT_REG_INPUTS = [
     ('anat_preproc', 'inputnode.anat_preproc'),
@@ -134,8 +130,6 @@ def init_bold_anat_coreg_wf(
         Per-run transform from coregistration target to anatomical space.
     run2anat_xfms
         Per-run composed run->anat transform.
-    boldref_template
-        Scalar session-level template boldref; unset for run-level.
     fallbacks
         Per-run fallback flags from registration.
     """
@@ -185,7 +179,6 @@ def init_bold_run_coreg_wf(
     ``run2template_xfms`` are returned as identity (``Undefined``) transforms and
     ``run2anat_xfms`` equal the per-run ``template2anat_xfms``. Runs whose
     ``template2anat_xfm`` is supplied via ``precomputed`` skip registration.
-    ``boldref_template`` is unset at run level.
     """
     from nibabies.workflows.base import _get_wf_name
     from nibabies.workflows.bold.outputs import init_ds_registration_wf
@@ -388,7 +381,6 @@ def init_bold_template_coreg_wf(
         (reg_buffer, expand_template2anat, [('template2anat_xfm', 'value')]),
         (reg_buffer, expand_fallback, [('fallback', 'value')]),
         # Connect outputs
-        (template_buffer, outputnode, [('boldref', 'boldref_template')]),
         (expand_boldref, outputnode, [('out', 'template_boldrefs')]),
         (expand_fallback, outputnode, [('out', 'fallbacks')]),
         (expand_template2anat, outputnode, [('out', 'template2anat_xfms')]),
