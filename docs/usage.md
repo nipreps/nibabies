@@ -114,18 +114,11 @@ Acquisitions already isotropic at or finer than 1.2mm are left as acquired.
 To disable the upsampling, use the `--no-bold-coreg-upsample` flag.
 :::
 
-The full transform chain applied during resampling is therefore:
-`bold volume → run boldref (HMC) → boldref (run2boldref) → T1w (boldref2anat) → standard space (anat2std)`.
+The full transform chain applied during resampling is therefore (`<coreg>` is `run` or `session`):
+`bold volume → run boldref (HMC) → <coreg> boldref (run→coreg) → anat (coreg→anat) → standard space (anat2std)`.
 
 If `session` is selected, *NiBabies* first validates whether all runs can contribute to a common template.
 If the data are incompatible (for example, when only some runs have SDC applied, when all runs are SDC-less but have mixed phase-encoding directions, or when the runs were acquired at differing voxel sizes), *NiBabies* raises an error identifying the offending runs.
-
-:::{admonition} Output spaces and template-space BOLD
-:class: tip
-
-Adding `boldref` to `--output-spaces` when using `--bold-coreg-level session` saves each run
-resampled into the boldref space.
-:::
 
 ## Using the nibabies wrapper
 
