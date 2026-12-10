@@ -333,8 +333,8 @@ configured with cubic B-spline interpolation.
         workflow.connect([
             (inputnode, t2s_reporting_wf, [
                 ('anat_dseg', 'inputnode.label_file'),
-                ('template2anat_xfm', 'inputnode.template2anat_xfm'),
-                ('template_boldref', 'inputnode.boldref'),
+                ('run2anat_xfm', 'inputnode.run2anat_xfm'),
+                ('run_boldref', 'inputnode.boldref'),
             ]),
             (bold_native_wf, t2s_reporting_wf, [
                 ('outputnode.t2star_map', 'inputnode.t2star_file'),
@@ -732,7 +732,7 @@ excluding voxels whose time-series have a locally high coefficient of variation.
             ('run_mask', 'inputnode.run_mask'),
             ('hmc_boldref', 'inputnode.hmc_boldref'),
             ('motion_xfm', 'inputnode.motion_xfm'),
-            ('run2anat_xfm', 'inputnode.template2anat_xfm'),
+            ('run2anat_xfm', 'inputnode.run2anat_xfm'),
             ('dummy_scans', 'inputnode.skip_vols'),
         ]),
         (bold_native_wf, bold_confounds_wf, [
@@ -763,7 +763,7 @@ excluding voxels whose time-series have a locally high coefficient of variation.
             (inputnode, carpetplot_wf, [
                 ('dummy_scans', 'inputnode.dummy_scans'),
                 ('run_mask', 'inputnode.bold_mask'),
-                ('run2anat_xfm', 'inputnode.template2anat_xfm'),
+                ('run2anat_xfm', 'inputnode.run2anat_xfm'),
             ]),
             (bold_native_wf, carpetplot_wf, [
                 ('outputnode.bold_native', 'inputnode.bold'),
