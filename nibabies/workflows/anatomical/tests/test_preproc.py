@@ -1,12 +1,9 @@
-from pathlib import Path
-
 import nibabel as nb
 import numpy as np
 import pytest
 from nibabel.orientations import aff2axcodes
 
 from nibabies.workflows.anatomical.preproc import (
-    _normalize_roi,
     init_conform_derivative_wf,
     init_csf_norm_wf,
 )
@@ -41,16 +38,12 @@ def test_csf_norm_wf(tmp_path, anat_file):
     wf.inputs.inputnode.anat_preproc = anat_file
     wf.inputs.inputnode.anat_tpms = tpms
 
-    # verify workflow runs
     wf.run()
 
-    # verify function works as expected
-    outfile = _normalize_roi(anat_file, tpms[2])
-    assert np.array_equal(
-        np.asanyarray(nb.load(outfile).dataobj),
-        EXPECTED_CSF_NORM,
-    )
-    Path(outfile).unlink()
+    output = list((tmp_path / 'csf_norm_wf' / 'norm_csf').glob('*.nii.gz'))
+    assert output
+    out_img = nb.load(output[0])
+    assert np.array_equal(np.asanyarray(out_img.dataobj), EXPECTED_CSF_NORM)
 
 
 @pytest.mark.parametrize(

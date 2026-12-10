@@ -83,3 +83,38 @@ class Label2Mask(SimpleInterface):
 
         self._results['out_file'] = out_file
         return runtime
+
+
+class NormalizeROIInputSpec(TraitedSpec):
+    in_file = File(exists=True, mandatory=True, desc='Input imaging file')
+    mask_file = File(exists=True, mandatory=True, desc='Probabilistic or binary ROI mask')
+    threshold = traits.Float(
+        0.2, usedefault=True, desc='Non-inclusive mask binarization threshold'
+    )
+
+
+class NormalizeROIOutputSpec(TraitedSpec):
+    out_file = File(desc='Normalized image')
+
+
+class NormalizeROI(SimpleInterface):
+    """Raise voxels within an ROI that fall below the ROI's median intensity to that median."""
+
+    input_spec = NormalizeROIInputSpec
+    output_spec = NormalizeROIOutputSpec
+
+    def _run_interface(self, runtime):
+        import nibabel as nb
+
+        img = nb.load(self.inputs.in_file)
+        img_data = np.asanyarray(img.dataobj)
+        bin_mask = np.asanyarray(nb.load(self.inputs.mask_file).dataobj) > self.inputs.threshold
+        mask_data = bin_mask * img_data
+        median = np.median(mask_data[mask_data > 0]).astype(img_data.dtype)
+        normed_data = np.maximum(img_data, bin_mask * median)
+
+        out_file = fname_presuffix(self.inputs.in_file, suffix='_normed', newpath=runtime.cwd)
+        img.__class__(normed_data, img.affine, img.header).to_filename(out_file)
+
+        self._results['out_file'] = out_file
+        return runtime
