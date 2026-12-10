@@ -1,3 +1,22 @@
+# Copyright The NiPreps Developers <nipreps@gmail.com>
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# We support and encourage derived works from this project, please read
+# about our expectations at
+#
+#     https://www.nipreps.org/community/licensing/
+#
 """BOLD anatomical coregistration workflow."""
 
 from __future__ import annotations
@@ -11,7 +30,6 @@ from nibabies import config
 from nibabies._types import Anatomical
 from nibabies.interfaces import DerivativesDataSink
 from nibabies.interfaces.bids import BIDSURI
-from nibabies.utils.bids import GROUP_DISMISS_ENTITIES, bold_template_zooms
 
 logger = config.loggers.workflow
 
@@ -24,16 +42,12 @@ INPUT_FIELDS = [
     'subject_id',
     'fsnative2anat_xfm',
 ]
-# ``boldref_template`` is a NiBabies-specific output (scalar session template
-# reference) consumed by the boldref-template resampling workflow. It is unset
-# at run level.
 OUTPUT_FIELDS = [
     'template_boldrefs',
     'run2template_xfms',
     'template2anat_xfms',
     'run2anat_xfms',
     'fallbacks',
-    'boldref_template',
 ]
 ANAT_REG_INPUTS = [
     ('anat_preproc', 'inputnode.anat_preproc'),
@@ -78,10 +92,10 @@ def init_bold_anat_coreg_wf(
 
     Either way, per-run lists are returned so downstream workflows can be wired uniformly.
 
-    Writes coregistration derivatives (template boldref, ``run2template_xfms``
-    and ``template2anat_xfm``). When a derivative is supplied via ``precomputed``,
-    the corresponding computation and datasink are skipped and the precomputed
-    path is reused.
+    Writes coregistration derivatives (template boldref, template mask,
+    ``run2template_xfms`` and ``template2anat_xfm``). When a derivative is supplied
+    via ``precomputed``, the corresponding computation and datasink are skipped and
+    the precomputed path is reused.
 
     Parameters
     ----------
@@ -100,7 +114,8 @@ def init_bold_anat_coreg_wf(
         ``boldref_template``
             Session-level: the precomputed template reference. When supplied
             alongside a complete set of ``run2template_xfms``, it is reused directly
-            instead of reconstructing the reference from run 0.
+            instead of reconstructing the reference from run 0. The template brain
+            mask is always derived from the run references.
     upsample
         Session-level: upsample the run references before building the template
         (see :func:`~nibabies.utils.bids.bold_template_zooms`). Ignored at run level.
@@ -134,11 +149,10 @@ def init_bold_anat_coreg_wf(
         Per-run transform from coregistration target to anatomical space.
     run2anat_xfms
         Per-run composed run->anat transform.
-    boldref_template
-        Scalar session-level template boldref; unset for run-level.
     fallbacks
         Per-run fallback flags from registration.
     """
+
     if coreg_space == 'run':
         init_coreg_wf = init_bold_run_coreg_wf
         template_kwargs = {}
@@ -182,35 +196,22 @@ def init_bold_run_coreg_wf(
     """Register each BOLD run reference to the anatomical independently.
 
     Shares the input/output signature of :func:`init_bold_anat_coreg_wf`.
-    ``run2template_xfms`` are returned as identity (``Undefined``) transforms and
-    ``run2anat_xfms`` equal the per-run ``template2anat_xfms``. Runs whose
-    ``template2anat_xfm`` is supplied via ``precomputed`` skip registration.
-    ``boldref_template`` is unset at run level.
+    ``run2template_xfms`` are returned as identity transforms and ``run2anat_xfms``
+    equal the per-run ``template2anat_xfms``. Runs whose ``template2anat_xfm`` is
+    supplied via ``precomputed`` skip registration.
     """
-    from nibabies.workflows.base import _get_wf_name
+    from nibabies.utils.misc import get_wf_name
     from nibabies.workflows.bold.outputs import init_ds_registration_wf
     from nibabies.workflows.bold.registration import init_bold_reg_wf
 
     precomputed = precomputed or {}
     n_runs = len(bold_files)
-    bold_ids = [_get_wf_name(bold_file, None).removesuffix('_wf') for bold_file in bold_files]
+    bold_ids = [get_wf_name(bold_file, None).removesuffix('_wf') for bold_file in bold_files]
     workflow = Workflow(name=name)
     inputnode = pe.Node(niu.IdentityInterface(fields=INPUT_FIELDS), name='inputnode')
     outputnode = pe.Node(niu.IdentityInterface(fields=OUTPUT_FIELDS), name='outputnode')
 
-    reg_kwargs = {
-        'bold2anat_dof': bold2anat_dof,
-        'bold2anat_init': bold2anat_init,
-        'use_bbr': use_bbr,
-        'freesurfer': freesurfer,
-        'omp_nthreads': omp_nthreads,
-        'mem_gb': mem_gb,
-        'sloppy': sloppy,
-    }
-
     template2anat_xfm = precomputed.get('template2anat_xfm') or [None] * n_runs
-    # The run reference is itself the coregistration target, so run->template is
-    # the identity and is not written.
     outputnode.inputs.run2template_xfms = [Undefined] * n_runs
 
     merge_template2anat = pe.Node(
@@ -231,7 +232,16 @@ def init_bold_run_coreg_wf(
             setattr(merge_fallbacks.inputs, f'in{i + 1}', False)
             continue
 
-        reg_wf = init_bold_reg_wf(name=f'boldref_reg_{bold_id}_wf', **reg_kwargs)
+        reg_wf = init_bold_reg_wf(
+            name=f'boldref_reg_{bold_id}_wf',
+            bold2anat_dof=bold2anat_dof,
+            bold2anat_init=bold2anat_init,
+            use_bbr=use_bbr,
+            freesurfer=freesurfer,
+            omp_nthreads=omp_nthreads,
+            mem_gb=mem_gb,
+            sloppy=sloppy,
+        )
         ds_template2anat_wf = init_ds_registration_wf(
             source_file=bold_file,
             output_dir=output_dir,
@@ -242,7 +252,6 @@ def init_bold_run_coreg_wf(
         )
 
         workflow.connect([
-            # workflow connect edits the list in place, so make a copy
             (inputnode, reg_wf, list(ANAT_REG_INPUTS)),
             (select_boldref, reg_wf, [('out', 'inputnode.ref_bold_brain')]),
             (select_boldref, ds_template2anat_wf, [('out', 'inputnode.source_files')]),
@@ -290,35 +299,24 @@ def init_bold_template_coreg_wf(
     Shares the input/output signature of :func:`init_bold_anat_coreg_wf`. All run
     references are combined into a ``coreg_space`` (``session``) template, that
     template is registered to the anatomical, and per-run ``run->template->anat``
-    transforms are composed. The template boldref and ``template->anat``
-    transform are each written once, dropping the run-varying entities (see
-    :data:`~nibabies.utils.bids.GROUP_DISMISS_ENTITIES`).
+    transforms are composed.
     """
     from niworkflows.interfaces.nitransforms import ConcatenateXFMs
 
-    from nibabies.workflows.base import _get_wf_name
+    from nibabies.utils.bids import GROUP_DISMISS_ENTITIES, bold_template_zooms
+    from nibabies.utils.misc import get_wf_name
     from nibabies.workflows.bold.outputs import init_ds_registration_wf
     from nibabies.workflows.bold.registration import init_bold_reg_wf
     from nibabies.workflows.bold.template import init_bold_template_wf
 
     precomputed = precomputed or {}
     n_runs = len(bold_files)
-    bold_ids = [_get_wf_name(bold_file, None).removesuffix('_wf') for bold_file in bold_files]
+    bold_ids = [get_wf_name(bold_file, None).removesuffix('_wf') for bold_file in bold_files]
+
     workflow = Workflow(name=name)
     inputnode = pe.Node(niu.IdentityInterface(fields=INPUT_FIELDS), name='inputnode')
     outputnode = pe.Node(niu.IdentityInterface(fields=OUTPUT_FIELDS), name='outputnode')
 
-    reg_kwargs = {
-        'bold2anat_dof': bold2anat_dof,
-        'bold2anat_init': bold2anat_init,
-        'use_bbr': use_bbr,
-        'freesurfer': freesurfer,
-        'omp_nthreads': omp_nthreads,
-        'mem_gb': mem_gb,
-        'sloppy': sloppy,
-    }
-
-    # Session-level templates are written once, dropping run-varying entities.
     _dismiss = list(GROUP_DISMISS_ENTITIES)
     if coreg_space == 'subject':
         _dismiss.append('session')
@@ -388,7 +386,6 @@ def init_bold_template_coreg_wf(
         (reg_buffer, expand_template2anat, [('template2anat_xfm', 'value')]),
         (reg_buffer, expand_fallback, [('fallback', 'value')]),
         # Connect outputs
-        (template_buffer, outputnode, [('boldref', 'boldref_template')]),
         (expand_boldref, outputnode, [('out', 'template_boldrefs')]),
         (expand_fallback, outputnode, [('out', 'fallbacks')]),
         (expand_template2anat, outputnode, [('out', 'template2anat_xfms')]),
@@ -413,8 +410,7 @@ def init_bold_template_coreg_wf(
             run_without_submitting=True,
         )
 
-        # Datasink the session template boldref (written once, with run-varying
-        # entities dropped so a single file represents all runs)
+        # Single template is written
         ds_boldref_template = pe.Node(
             DerivativesDataSink(
                 base_directory=output_dir,
@@ -491,9 +487,18 @@ def init_bold_template_coreg_wf(
 
     if not template2anat_xfm:
         logger.info('Registering BOLD template to anatomical.')
-        boldref_reg_wf = init_bold_reg_wf(name='boldref_reg_wf', **reg_kwargs)
+        boldref_reg_wf = init_bold_reg_wf(
+            name='boldref_reg_wf',
+            bold2anat_dof=bold2anat_dof,
+            bold2anat_init=bold2anat_init,
+            use_bbr=use_bbr,
+            freesurfer=freesurfer,
+            omp_nthreads=omp_nthreads,
+            mem_gb=mem_gb,
+            sloppy=sloppy,
+        )
 
-        # Single template->anat transform is written, dropping run-varying entities
+        # Single template->anat transform is written
         ds_template2anat_wf = init_ds_registration_wf(
             source_file=bold_files[0],
             output_dir=output_dir,
@@ -504,7 +509,6 @@ def init_bold_template_coreg_wf(
             name='ds_template2anat_wf',
         )
         workflow.connect([
-            # workflow connect edits the list in place, so make a copy
             (inputnode, boldref_reg_wf, list(ANAT_REG_INPUTS)),
             (inputnode, ds_template2anat_wf, [('run_boldrefs', 'inputnode.source_files')]),
             (template_buffer, boldref_reg_wf, [('boldref', 'inputnode.ref_bold_brain')]),

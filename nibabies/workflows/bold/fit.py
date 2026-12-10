@@ -37,6 +37,7 @@ from nibabies import config
 from nibabies.interfaces.resampling import (
     DistortionParameters,
     ReconstructFieldmap,
+    ReconstructGradient,
     ResampleSeries,
 )
 from nibabies.utils.bids import extract_entities
@@ -409,7 +410,6 @@ def init_bold_fit_wf(
             (fmapreg_buffer, boldref_fmap, [('run2fmap_xfm', 'transforms')]),
             (inputnode, boldref_fmap, [
                 ('fmap_coeff', 'in_coeffs'),
-                ('fmap_ref', 'fmap_ref_file'),
             ]),
             (fmapref_buffer, outputnode, [('out', 'sdc_boldref')]),
             (boldref_fmap, outputnode, [('out_file', 'fieldmap')]),
@@ -477,11 +477,11 @@ def init_bold_fit_wf(
             niu.Merge(3), name='coreg_ref_source_files', run_without_submitting=True
         )
 
-        ds_coreg_boldref_wf = init_ds_boldref_wf(
+        ds_run_boldref_wf = init_ds_boldref_wf(
             source_file=bold_file,
             output_dir=config.execution.nibabies_dir,
             space='run',
-            name='ds_coreg_boldref_wf',
+            name='ds_run_boldref_wf',
         )
         ds_boldmask_wf = init_ds_boldmask_wf(
             source_file=bold_file,
@@ -494,9 +494,9 @@ def init_bold_fit_wf(
         workflow.connect([
             (fmapref_buffer, enhance_boldref_wf, [('out', 'inputnode.in_file')]),
             (fmapref_buffer, coreg_ref_source_files, [('out', 'in1')]),
-            (coreg_ref_source_files, ds_coreg_boldref_wf, [('out', 'inputnode.source_files')]),
-            (ds_coreg_boldref_wf, regref_buffer, [('outputnode.boldref', 'boldref')]),
-            (ds_coreg_boldref_wf, ds_boldmask_wf, [('outputnode.boldref', 'inputnode.source_files')]),
+            (coreg_ref_source_files, ds_run_boldref_wf, [('out', 'inputnode.source_files')]),
+            (ds_run_boldref_wf, regref_buffer, [('outputnode.boldref', 'boldref')]),
+            (ds_run_boldref_wf, ds_boldmask_wf, [('outputnode.boldref', 'inputnode.source_files')]),
             (ds_boldmask_wf, regref_buffer, [('outputnode.boldmask', 'boldmask')]),
         ])  # fmt:skip
 
@@ -511,13 +511,27 @@ def init_bold_fit_wf(
                 run_without_submitting=True,
             )
             unwarp_boldref = pe.Node(
-                ResampleSeries(jacobian=jacobian),
+                ResampleSeries(),
                 name='unwarp_boldref',
                 n_procs=omp_nthreads,
                 mem_gb=mem_gb['resampled'],
             )
 
             skullstrip_bold_wf = init_skullstrip_bold_wf()
+
+            if jacobian:
+                boldref_grad = pe.Node(
+                    ReconstructGradient(inverse=[True]), name='boldref_grad', mem_gb=1
+                )
+                workflow.connect([
+                    (inputnode, boldref_grad, [('fmap_coeff', 'in_coeffs')]),
+                    (fmapref_buffer, boldref_grad, [('out', 'target_ref_file')]),
+                    (fmapreg_buffer, boldref_grad, [
+                        ('run2fmap_xfm', 'transforms'),
+                        ('run2fmap_xfm', 'epi2fmap_xfm'),
+                    ]),
+                    (boldref_grad, unwarp_boldref, [('out_file', 'fieldmap_gradient')]),
+                ])  # fmt:skip
 
             workflow.connect([
                 (fmapref_buffer, unwarp_boldref, [('out', 'ref_file')]),
@@ -529,10 +543,10 @@ def init_bold_fit_wf(
                     ('readout_time', 'ro_time'),
                     ('pe_direction', 'pe_dir'),
                 ]),
-                (unwarp_boldref, ds_coreg_boldref_wf, [
+                (unwarp_boldref, ds_run_boldref_wf, [
                     ('out_file', 'inputnode.boldref'),
                 ]),
-                (ds_coreg_boldref_wf, skullstrip_bold_wf, [
+                (ds_run_boldref_wf, skullstrip_bold_wf, [
                     ('outputnode.boldref', 'inputnode.in_file'),
                 ]),
                 (skullstrip_bold_wf, ds_boldmask_wf, [
@@ -552,7 +566,7 @@ def init_bold_fit_wf(
 
         else:
             workflow.connect([
-                (enhance_boldref_wf, ds_coreg_boldref_wf, [
+                (enhance_boldref_wf, ds_run_boldref_wf, [
                     ('outputnode.bias_corrected_file', 'inputnode.boldref'),
                 ]),
                 (enhance_boldref_wf, ds_boldmask_wf, [
@@ -783,10 +797,7 @@ def init_bold_native_wf(
 
     # Resample to boldref
     boldref_bold = pe.Node(
-        ResampleSeries(
-            jacobian=jacobian,
-            num_threads=omp_nthreads,
-        ),
+        ResampleSeries(num_threads=omp_nthreads),
         name='boldref_bold',
         n_procs=omp_nthreads,
         mem_gb=mem_gb['resampled'],
@@ -811,10 +822,23 @@ def init_bold_native_wf(
                 ('run_boldref', 'target_ref_file'),
                 ('run2fmap_xfm', 'transforms'),
                 ('fmap_coeff', 'in_coeffs'),
-                ('fmap_ref', 'fmap_ref_file'),
             ]),
             (boldref_fmap, boldref_bold, [('out_file', 'fieldmap')]),
         ])  # fmt:skip
+
+        if jacobian:
+            boldref_grad = pe.Node(
+                ReconstructGradient(inverse=[True]), name='boldref_grad', mem_gb=1
+            )
+            workflow.connect([
+                (inputnode, boldref_grad, [
+                    ('run_boldref', 'target_ref_file'),
+                    ('run2fmap_xfm', 'transforms'),
+                    ('run2fmap_xfm', 'epi2fmap_xfm'),
+                    ('fmap_coeff', 'in_coeffs'),
+                ]),
+                (boldref_grad, boldref_bold, [('out_file', 'fieldmap_gradient')]),
+            ])  # fmt:skip
 
     if multiecho:
         join_echos = pe.JoinNode(
@@ -855,152 +879,6 @@ def init_bold_native_wf(
             (inputnode, outputnode, [('motion_xfm', 'motion_xfm')]),
             (boldbuffer, outputnode, [('bold_file', 'bold_minimal')]),
             (boldref_bold, outputnode, [('out_file', 'bold_native')]),
-        ])  # fmt:skip
-
-    return workflow
-
-
-def init_bold_boldref_wf(
-    *,
-    bold_series: list[str],
-    fieldmap_id: str | None = None,
-    jacobian: bool = False,
-    fallback_total_readout_time: str | float | None = None,
-    omp_nthreads: int = 1,
-    name: str = 'bold_boldref_wf',
-) -> pe.Workflow:
-    r"""
-    Resample BOLD series to session-level boldref space.
-
-    Takes the minimally-processed BOLD (``bold_minimal``, STC-only for
-    single-echo, T2\*-combined for multi-echo) produced by
-    :py:func:`init_bold_native_wf` and resamples to the boldref template with
-    head motion and susceptibility distortion correction applied. STC is not
-    repeated here.
-
-    Parameters
-    ----------
-    bold_series
-        List of paths to NIfTI files (used to derive metadata).
-    fieldmap_id
-        Fieldmap identifier. If :obj:`None`, no SDC is applied.
-    jacobian
-        Whether to apply Jacobian determinant correction when resampling with
-        the fieldmap.
-    fallback_total_readout_time
-        Fallback for a missing ``TotalReadoutTime``: a number (in seconds), ``"estimated"``
-        to accept ``Estimated*`` metadata, or :obj:`None` for no fallback.
-    omp_nthreads
-        Maximum number of threads per process.
-
-    Inputs
-    ------
-    bold_minimal
-        STC-only BOLD series (output of :py:func:`init_bold_native_wf`).
-    boldref_template
-        BOLD reference template image.
-    run2template_xfm
-        Affine transform from the run-level boldref to the boldref template.
-    motion_xfm
-        Per-volume affine transforms (HMC).
-    run2fmap_xfm
-        Affine from boldref space to fieldmap space (SDC only).
-    fmap_ref
-        Fieldmap reference file (SDC only).
-    fmap_coeff
-        B-spline fieldmap coefficients (SDC only).
-
-    Outputs
-    -------
-    bold_boldref
-        BOLD series resampled into boldref template space with HMC and SDC applied.
-
-    """
-    bold_file = bold_series[0]
-    metadata = config.execution.layout.get_metadata(bold_file)
-    _, mem_gb = estimate_bold_mem_usage(bold_file)
-
-    workflow = pe.Workflow(name=name)
-
-    inputnode = pe.Node(
-        niu.IdentityInterface(
-            fields=[
-                'bold_minimal',
-                'boldref_template',
-                'run2template_xfm',
-                'motion_xfm',
-                'run2fmap_xfm',
-                'fmap_ref',
-                'fmap_coeff',
-            ],
-        ),
-        name='inputnode',
-    )
-
-    outputnode = pe.Node(
-        niu.IdentityInterface(fields=['bold_boldref']),
-        name='outputnode',
-    )
-
-    merge_bold2boldref = pe.Node(
-        niu.Merge(2), name='merge_bold2boldref', run_without_submitting=True
-    )
-
-    boldref_bold = pe.Node(
-        ResampleSeries(
-            jacobian=jacobian,
-            num_threads=omp_nthreads,
-        ),
-        name='boldref_bold',
-        n_procs=omp_nthreads,
-        mem_gb=mem_gb['resampled'],
-    )
-
-    workflow.connect([
-        (inputnode, merge_bold2boldref, [
-            ('motion_xfm', 'in1'),
-            ('run2template_xfm', 'in2'),
-        ]),
-        (inputnode, boldref_bold, [
-            ('bold_minimal', 'in_file'),
-            ('boldref_template', 'ref_file'),
-        ]),
-        (merge_bold2boldref, boldref_bold, [('out', 'transforms')]),
-        (boldref_bold, outputnode, [('out_file', 'bold_boldref')]),
-    ])  # fmt:skip
-
-    if fieldmap_id:
-        distortion_params = pe.Node(
-            DistortionParameters(
-                metadata=metadata,
-                in_file=bold_file,
-                fallback=fallback_total_readout_time,
-            ),
-            name='distortion_params',
-            run_without_submitting=True,
-        )
-        fmap2boldref = pe.Node(niu.Merge(2), name='fmap2boldref', run_without_submitting=True)
-        boldref_fmap = pe.Node(
-            ReconstructFieldmap(inverse=[True, False]),
-            name='boldref_fmap',
-            mem_gb=1,
-        )
-        workflow.connect([
-            (distortion_params, boldref_bold, [
-                ('readout_time', 'ro_time'),
-                ('pe_direction', 'pe_dir'),
-            ]),
-            (inputnode, fmap2boldref, [
-                ('run2fmap_xfm', 'in1'),
-                ('run2template_xfm', 'in2'),
-            ]),
-            (inputnode, boldref_fmap, [
-                ('boldref_template', 'target_ref_file'),
-                ('fmap_coeff', 'in_coeffs'),
-                ('fmap_ref', 'fmap_ref_file'),
-            ]),
-            (fmap2boldref, boldref_fmap, [('out', 'transforms')]),
-            (boldref_fmap, boldref_bold, [('out_file', 'fieldmap')]),
         ])  # fmt:skip
 
     return workflow

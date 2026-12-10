@@ -836,14 +836,16 @@ tasks and sessions), the following preprocessing was performed.
         # First check if common template is possible
         from nibabies.utils.bids import is_valid_bold_template
 
-        if not is_valid_bold_template(bold_runs, estimator_map, config.execution.layout):
-            bold_refs = '\n'.join(f'  - {listify(series)[0]}' for series in bold_runs)
+        if len(bold_runs) > 1 and not is_valid_bold_template(
+            bold_runs, estimator_map, config.execution.layout
+        ):
+            offending = '\n'.join(f'  - {listify(series)[0]}' for series in bold_runs)
             raise RuntimeError(
-                'Error when creating BOLD coregistration template: '
-                'Either only some runs have SDC applied, all are SDC-less '
-                'runs but contain multiple phase-encoding directions, '
-                'or the runs were acquired at differing voxel sizes.\n'
-                f'BOLD runs:\n{bold_refs}'
+                'Cannot build a BOLD coregistration template for '
+                f'--bold-coreg-level {bold_coreg_level}: either only some runs have '
+                'SDC applied, SDC-less runs have differing phase-encoding '
+                'directions, or the runs were acquired at differing voxel sizes.'
+                f'\nBOLD runs:\n{offending}'
             )
 
     functional_caches = []
@@ -878,6 +880,7 @@ tasks and sessions), the following preprocessing was performed.
     # run→template transform (and template reference) is available, the template
     # calculation can be skipped and reused for the run references.
     from nibabies.utils.derivatives import aggregate_coreg_precomputed
+    from nibabies.utils.misc import get_wf_name
 
     coreg_precomputed = aggregate_coreg_precomputed(functional_caches, bold_coreg_level)
 
@@ -939,7 +942,7 @@ tasks and sessions), the following preprocessing was performed.
         fieldmap_id = estimator_map.get(bold_file)
         jacobian = _jacobian_for(fieldmap_id)
 
-        bold_id = _get_wf_name(bold_file, None).removesuffix('_wf')
+        bold_id = get_wf_name(bold_file, None).removesuffix('_wf')
 
         functional_cache = functional_caches[i]
 
@@ -966,7 +969,6 @@ tasks and sessions), the following preprocessing was performed.
                     'run_boldref',
                     'run_mask',
                     'run2anat_xfm',
-                    'boldref_template',
                 ],
             ),
             name=f'boldref_buffer_{bold_id}',
@@ -1097,7 +1099,6 @@ tasks and sessions), the following preprocessing was performed.
             (select_run2template, boldref_buffer, [('out', 'run2template_xfm')]),
             (select_template2anat, boldref_buffer, [('out', 'template2anat_xfm')]),
             (select_run2anat, boldref_buffer, [('out', 'run2anat_xfm')]),
-            (bold_anat_coreg_wf, boldref_buffer, [('outputnode.boldref_template', 'boldref_template')]),
             (select_fallback, func_fit_summary, [('out', 'fallback')]),
         ])  # fmt:skip
 
@@ -1116,7 +1117,6 @@ tasks and sessions), the following preprocessing was performed.
             fallback_total_readout_time=config.workflow.fallback_total_readout_time,
             spaces=spaces,
             reference_anat=reference_anat,
-            coreg_space=bold_coreg_level,
             tpms_from_aseg=tpms_from_aseg,
             name=f'bold_apply_{bold_id}_wf',
         )
@@ -1149,7 +1149,6 @@ tasks and sessions), the following preprocessing was performed.
                 ('run_boldref', 'inputnode.run_boldref'),
                 ('run_mask', 'inputnode.run_mask'),
                 ('run2anat_xfm', 'inputnode.run2anat_xfm'),
-                ('boldref_template', 'inputnode.boldref_template'),
             ]),
         ])  # fmt:skip
 
@@ -1424,27 +1423,3 @@ def get_MNIInfant_key(spaces: SpatialReferences, res: str | int) -> str:
             return ref.fullname
 
     raise KeyError(f'MNIInfant (resolution {res}) not found in SpatialReferences: {spaces}')
-
-
-def _get_wf_name(bold_fname, prefix):
-    """
-    Derive the workflow name for supplied BOLD file.
-
-    >>> _get_wf_name("/completely/made/up/path/sub-01_task-nback_bold.nii.gz", "bold")
-    'bold_task_nback_wf'
-    >>> _get_wf_name(
-    ...     "/completely/made/up/path/sub-01_task-nback_run-01_echo-1_bold.nii.gz",
-    ...     "preproc",
-    ... )
-    'preproc_task_nback_run_01_echo_1_wf'
-    >>> _get_wf_name("/completely/made/up/path/sub-01_task-rest_acq-mb4+pf68th_bold.nii.gz", None)
-    'task-rest_acq-mb4_pf68th_wf'
-
-    """
-    from nipype.utils.filemanip import split_filename
-
-    fname = split_filename(bold_fname)[1]
-    fname_sanitized = '_'.join(fname.split('_')[1:-1]).replace('+', '_')
-    if prefix is None:
-        return f'{fname_sanitized}_wf'
-    return f'{prefix}_{fname_sanitized.replace("-", "_")}_wf'

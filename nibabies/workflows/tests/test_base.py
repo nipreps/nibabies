@@ -421,13 +421,15 @@ def test_init_nibabies_wf_fmap_jacobian(monkeypatch, tmp_path, fmap, option, jac
         monkeypatch.setattr(config.workflow, 'ignore', ['fmap-jacobian'] * (option == 'ignore'))
         wf = init_nibabies_wf([('01', None)])
 
-    resamplers = [
-        node
-        for node in (wf.get_node(n) for n in wf.list_node_names())
+    graph = wf._create_flat_graph()
+    resampler_inputs = [
+        {dest for _, _, data in graph.in_edges(node, data=True) for _, dest in data['connect']}
+        for node in graph.nodes
         if isinstance(node.interface, ResampleSeries)
     ]
-    assert resamplers
-    assert all(node.inputs.jacobian is jacobian for node in resamplers)
+    corrected = [inputs for inputs in resampler_inputs if 'fieldmap' in inputs]
+    assert corrected
+    assert all(('fieldmap_gradient' in inputs) is jacobian for inputs in corrected)
 
 
 @pytest.mark.parametrize('fallback', [None, 0.05, 'estimated'])

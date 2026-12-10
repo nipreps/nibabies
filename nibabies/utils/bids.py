@@ -392,33 +392,30 @@ def is_valid_bold_template(
 
     Four independent conditions are checked:
 
-    1. **Insufficient runs** – fewer than two runs cannot form a meaningful
-       session template.
-
-    2. **Mixed SDC coverage** – if only some runs are distortion corrected,
-       the resulting boldrefs live in different geometric spaces even when their
-       phase-encoding directions agree.
-
-    3. **PE-direction heterogeneity** – when all runs are SDC-less, if more
-       than one distinct phase-encoding direction is present (including ``None``
-       for runs that lack the metadata), the distortions oppose each other in a
-       way that rigid/affine registration cannot recover.
-
-    4. **Differing voxel sizes** – runs must share a voxel size, within 0.001 mm.
+    1. **Insufficient runs** -- fewer than two runs cannot form a meaningful
+       template.
+    2. **Mixed SDC coverage** -- if only some runs are distortion corrected,
+       the resulting boldrefs live in different geometric spaces even when
+       their phase-encoding directions agree.
+    3. **PE-direction heterogeneity** -- when all runs are SDC-less, more than
+       one distinct phase-encoding direction (including ``None`` for runs that
+       lack the metadata) implies opposing distortions that rigid/affine
+       registration cannot recover.
+    4. **Differing voxel sizes** -- runs must share a voxel size, within 0.001 mm.
 
     Parameters
     ----------
     bold_runs
-        List of bold series (each series is a list of file paths).
+        List of BOLD series (each series is a list of file paths).
     estimator_map
-        Mapping of bold file → fieldmap estimator ID.  An absent key or None
-        value means no fieldmap / no SDC for that run.
+        Mapping of BOLD file -> fieldmap estimator ID. An absent key or a
+        falsy value means no fieldmap / no SDC for that run.
     layout
-        A :class:`bids.layout.BIDSLayout` instance used to read file metadata.
+        A :class:`bids.layout.BIDSLayout` used to read file metadata.
 
     Returns
     -------
-    compatible : bool
+    bool
         ``True`` if there are at least two runs, all share the same SDC status
         and voxel size, and SDC-less runs span exactly one phase-encoding
         direction.

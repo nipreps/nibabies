@@ -44,9 +44,8 @@ from nibabies.utils.misc import estimate_bold_mem_usage
 # BOLD workflows
 from nibabies.workflows.bold.apply import init_bold_volumetric_resample_wf
 from nibabies.workflows.bold.confounds import init_bold_confs_wf, init_carpetplot_wf
-from nibabies.workflows.bold.fit import init_bold_boldref_wf, init_bold_native_wf
+from nibabies.workflows.bold.fit import init_bold_native_wf
 from nibabies.workflows.bold.outputs import (
-    init_ds_bold_boldref_wf,
     init_ds_bold_native_wf,
     init_ds_volumes_wf,
     prepare_timing_parameters,
@@ -68,7 +67,6 @@ def init_bold_apply_wf(
     jacobian: bool = False,
     fallback_total_readout_time: str | float | None = None,
     spaces: 'SpatialReferences',
-    coreg_space: str = 'boldref',
     tpms_from_aseg: bool = False,
     name: str = 'bold_apply_wf',
 ) -> pe.Workflow:
@@ -203,7 +201,6 @@ configured with cubic B-spline interpolation.
             fields=[
                 # Fit outputs
                 'template_boldref',
-                'boldref_template',
                 'run_boldref',
                 'run_mask',
                 'hmc_boldref',
@@ -281,7 +278,7 @@ configured with cubic B-spline interpolation.
         ]),
     ])  # fmt:skip
 
-    run_out = bool(nonstd_spaces.intersection(('func', 'run', 'bold', 'sbref')))
+    run_out = bool(nonstd_spaces.intersection(('func', 'run', 'bold', 'boldref', 'sbref')))
     run_out &= config.workflow.level == 'full'
     echos_out = multiecho and config.execution.me_output_echos
 
@@ -307,49 +304,6 @@ configured with cubic B-spline interpolation.
                 ('outputnode.bold_native', 'inputnode.bold'),
                 ('outputnode.bold_echos', 'inputnode.bold_echos'),
                 ('outputnode.t2star_map', 'inputnode.t2star'),
-            ]),
-        ])  # fmt:skip
-
-    boldref_out = bool(nonstd_spaces.intersection(('boldref', 'session', 'subject')))
-    if boldref_out:
-        bold_boldref_wf = init_bold_boldref_wf(
-            bold_series=bold_series,
-            fieldmap_id=fieldmap_id,
-            jacobian=jacobian,
-            fallback_total_readout_time=fallback_total_readout_time,
-            omp_nthreads=omp_nthreads,
-        )
-        workflow.connect([
-            (inputnode, bold_boldref_wf, [
-                ('boldref_template', 'inputnode.boldref_template'),
-                ('run2template_xfm', 'inputnode.run2template_xfm'),
-                ('run2fmap_xfm', 'inputnode.run2fmap_xfm'),
-                ('fmap_ref', 'inputnode.fmap_ref'),
-                ('fmap_coeff', 'inputnode.fmap_coeff'),
-            ]),
-            (bold_native_wf, bold_boldref_wf, [
-                ('outputnode.bold_minimal', 'inputnode.bold_minimal'),
-                ('outputnode.motion_xfm', 'inputnode.motion_xfm'),
-            ]),
-        ])  # fmt:skip
-
-        ds_bold_boldref_wf = init_ds_bold_boldref_wf(
-            bids_root=str(config.execution.bids_dir),
-            output_dir=output_dir,
-            multiecho=multiecho,
-            all_metadata=all_metadata,
-            coreg_space=coreg_space,
-        )
-        ds_bold_boldref_wf.inputs.inputnode.source_files = bold_series
-
-        workflow.connect([
-            (bold_boldref_wf, ds_bold_boldref_wf, [
-                ('outputnode.bold_boldref', 'inputnode.bold'),
-            ]),
-            (inputnode, ds_bold_boldref_wf, [
-                ('motion_xfm', 'inputnode.motion_xfm'),
-                ('run2template_xfm', 'inputnode.run2template_xfm'),
-                ('run2fmap_xfm', 'inputnode.run2fmap_xfm'),
             ]),
         ])  # fmt:skip
 
@@ -379,8 +333,8 @@ configured with cubic B-spline interpolation.
         workflow.connect([
             (inputnode, t2s_reporting_wf, [
                 ('anat_dseg', 'inputnode.label_file'),
-                ('template2anat_xfm', 'inputnode.template2anat_xfm'),
-                ('template_boldref', 'inputnode.boldref'),
+                ('run2anat_xfm', 'inputnode.run2anat_xfm'),
+                ('run_boldref', 'inputnode.boldref'),
             ]),
             (bold_native_wf, t2s_reporting_wf, [
                 ('outputnode.t2star_map', 'inputnode.t2star_file'),
@@ -778,7 +732,7 @@ excluding voxels whose time-series have a locally high coefficient of variation.
             ('run_mask', 'inputnode.run_mask'),
             ('hmc_boldref', 'inputnode.hmc_boldref'),
             ('motion_xfm', 'inputnode.motion_xfm'),
-            ('run2anat_xfm', 'inputnode.template2anat_xfm'),
+            ('run2anat_xfm', 'inputnode.run2anat_xfm'),
             ('dummy_scans', 'inputnode.skip_vols'),
         ]),
         (bold_native_wf, bold_confounds_wf, [
@@ -809,7 +763,7 @@ excluding voxels whose time-series have a locally high coefficient of variation.
             (inputnode, carpetplot_wf, [
                 ('dummy_scans', 'inputnode.dummy_scans'),
                 ('run_mask', 'inputnode.bold_mask'),
-                ('run2anat_xfm', 'inputnode.template2anat_xfm'),
+                ('run2anat_xfm', 'inputnode.run2anat_xfm'),
             ]),
             (bold_native_wf, carpetplot_wf, [
                 ('outputnode.bold_native', 'inputnode.bold'),
