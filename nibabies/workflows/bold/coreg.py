@@ -152,6 +152,7 @@ def init_bold_anat_coreg_wf(
     fallbacks
         Per-run fallback flags from registration.
     """
+
     if coreg_space == 'run':
         init_coreg_wf = init_bold_run_coreg_wf
         template_kwargs = {}
@@ -206,7 +207,6 @@ def init_bold_run_coreg_wf(
     precomputed = precomputed or {}
     n_runs = len(bold_files)
     bold_ids = [get_wf_name(bold_file, None).removesuffix('_wf') for bold_file in bold_files]
-
     workflow = Workflow(name=name)
     inputnode = pe.Node(niu.IdentityInterface(fields=INPUT_FIELDS), name='inputnode')
     outputnode = pe.Node(niu.IdentityInterface(fields=OUTPUT_FIELDS), name='outputnode')
