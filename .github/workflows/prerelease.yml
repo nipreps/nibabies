@@ -30,7 +30,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -56,17 +55,31 @@ jobs:
           sudo apt install -y --no-install-recommends graphviz
       - name: Install tox
         run: uv tool install --with=tox-uv tox
-      - name: Show tox config
-        run: tox c -e ${{ matrix.environment }}
       - name: Setup test suite
         run: tox run -vv --notest -e ${{ matrix.environment }}
+      - name: Show tox config
+        run: tox c -e ${{ matrix.environment }}
       - name: Run test suite
         id: pre
         run: tox run -v --skip-pkg-install --exit-and-dump-after 1200 -e ${{ matrix.environment }}
+
+  report:
+    # Open (or update) a single issue per run. Doing this inside the matrix job
+    # opened one issue per failing environment, because GitHub's issue search
+    # does not see an issue opened by a parallel job a second earlier.
+    needs: test
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Create issue
         # Workflows triggered by schedule only notify the workflow creator
         # So let's open an issue to make sure this is visible to all
-        if: ${{ failure() }}
         uses: JasonEtco/create-an-issue@1b14a70e4d8dc185e5cc76d3bec9eab20257b2c5 # v2.9.2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -77,6 +90,3 @@ jobs:
           filename: .github/workflow_failure.md
           update_existing: true
           search_existing: open
-      - name: Return failure
-        if: ${{ failure() }}
-        run: exit 1
