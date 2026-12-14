@@ -52,6 +52,7 @@ from copy import deepcopy
 import nibabel as nb
 from nipype.interfaces import utility as niu
 from nipype.pipeline import engine as pe
+from niworkflows import data as nwdata
 from niworkflows.interfaces.utility import KeySelect
 from niworkflows.utils.connections import listify
 from packaging.version import Version
@@ -618,6 +619,7 @@ It is released under the [CC0]\
         session_id=session_id,
         bold_data=bold_runs,
         ignore_fieldmaps='fieldmaps' in config.workflow.ignore,
+        ignore_medic='medic' in config.workflow.ignore,
         use_syn=config.workflow.use_syn_sdc,
         force_syn='syn-sdc' in config.workflow.force,
         filters=config.execution.get().get('bids_filters', {}).get('fmap'),
@@ -629,6 +631,7 @@ It is released under the [CC0]\
     }
 
     estimator_types = {est.bids_id: est.method for est in all_estimators}
+    dynamic_estimators = {est.bids_id for est in all_estimators if est.is_dynamic}
     fmap_estimators = []
     if all_estimators:
         from nipost.bids import sanitize_fieldmap_id
@@ -660,7 +663,11 @@ It is released under the [CC0]\
 
             fieldmaps = [fmap['fieldmap'] for fmap in pared_cache.values()]
             refs = [fmap['magnitude'] for fmap in pared_cache.values()]
-            coeffs = [fmap['coeffs'] for fmap in pared_cache.values()]
+            # Dynamic fieldmaps have no B-spline coefficients
+            coeffs = [
+                None if fmapid in dynamic_estimators else fmap['coeffs']
+                for fmapid, fmap in pared_cache.items()
+            ]
             LOGGER.debug(f'Reusing fieldmaps: {fieldmaps}')
             LOGGER.debug(f'Reusing references: {refs}')
             LOGGER.debug(f'Reusing coefficients: {coeffs}')
@@ -941,6 +948,7 @@ tasks and sessions), the following preprocessing was performed.
         metadata = config.execution.layout.get_metadata(bold_file)
         fieldmap_id = estimator_map.get(bold_file)
         jacobian = _jacobian_for(fieldmap_id)
+        dynamic_fieldmap = fieldmap_id in dynamic_estimators
 
         bold_id = get_wf_name(bold_file, None).removesuffix('_wf')
 
@@ -951,8 +959,10 @@ tasks and sessions), the following preprocessing was performed.
             bold_series=bold_series,
             precomputed=functional_cache,
             fieldmap_id=fieldmap_id,
+            dynamic_fieldmap=dynamic_fieldmap,
             jacobian=jacobian,
             fallback_total_readout_time=config.workflow.fallback_total_readout_time,
+            medic_boldref=config.workflow.medic_boldref,
             omp_nthreads=omp_nthreads,
             name=f'bold_fit_{bold_id}_wf',
         )
@@ -1019,7 +1029,6 @@ tasks and sessions), the following preprocessing was performed.
                 ('outputnode.validation_report', 'inputnode.validation_report'),
                 ('outputnode.sdc_boldref', 'inputnode.sdc_boldref'),
                 ('outputnode.fieldmap', 'inputnode.fieldmap'),
-                ('outputnode.run2fmap_xfm', 'inputnode.run2fmap_xfm'),
             ]),
             (boldref_buffer, func_fit_reports_wf, [
                 ('bold_file', 'inputnode.source_file'),
@@ -1049,6 +1058,7 @@ tasks and sessions), the following preprocessing was performed.
                 (fmap_buffers['sdc_method'], fmap_select, [('out', 'sdc_method')]),
                 (fmap_buffers['fmap_id'], fmap_select, [('out', 'keys')]),
                 (fmap_select, bold_fit_wf, [
+                    ('fmap', 'inputnode.fmap'),
                     ('fmap_ref', 'inputnode.fmap_ref'),
                     ('fmap_coeff', 'inputnode.fmap_coeff'),
                     ('fmap_mask', 'inputnode.fmap_mask'),
@@ -1056,10 +1066,28 @@ tasks and sessions), the following preprocessing was performed.
                 (fmap_select, func_fit_summary, [
                     ('sdc_method', 'distortion_correction'),
                 ]),
-                (fmap_select, func_fit_reports_wf, [
-                    ('fmap_ref', 'inputnode.fmap_ref'),
+            ])  # fmt:skip
+
+        if dynamic_fieldmap:
+            # A dynamic fieldmap is on the grid of the BOLD series
+            func_fit_reports_wf.inputs.inputnode.run2fmap_xfm = str(
+                nwdata.load('itkIdentityTransform.txt')
+            )
+            workflow.connect([
+                (bold_fit_wf, func_fit_reports_wf, [
+                    ('outputnode.hmc_boldref', 'inputnode.fmap_ref'),
                 ]),
             ])  # fmt:skip
+        else:
+            workflow.connect([
+                (bold_fit_wf, func_fit_reports_wf, [
+                    ('outputnode.run2fmap_xfm', 'inputnode.run2fmap_xfm'),
+                ]),
+            ])  # fmt:skip
+            if fieldmap_id:
+                workflow.connect([
+                    (fmap_select, func_fit_reports_wf, [('fmap_ref', 'inputnode.fmap_ref')]),
+                ])  # fmt:skip
 
         # Feed this run's fit reference/mask into the shared coregistration wf and
         # fan its matched per-run list outputs back into boldref_buffer.
@@ -1113,6 +1141,7 @@ tasks and sessions), the following preprocessing was performed.
         bold_apply_wf = init_bold_apply_wf(
             bold_series=bold_series,
             fieldmap_id=fieldmap_id,
+            dynamic_fieldmap=dynamic_fieldmap,
             jacobian=jacobian,
             fallback_total_readout_time=config.workflow.fallback_total_readout_time,
             spaces=spaces,
@@ -1155,6 +1184,7 @@ tasks and sessions), the following preprocessing was performed.
         if fieldmap_id:
             workflow.connect([
                 (fmap_select, bold_apply_wf, [
+                    ('fmap', 'inputnode.fmap'),
                     ('fmap_ref', 'inputnode.fmap_ref'),
                     ('fmap_coeff', 'inputnode.fmap_coeff'),
                 ]),
@@ -1324,6 +1354,7 @@ def map_fieldmap_estimation(
     use_syn: bool | str,
     force_syn: bool,
     filters: dict | None,
+    ignore_medic: bool = False,
 ) -> tuple[list, dict]:
     if not any((not ignore_fieldmaps, use_syn, force_syn)):
         return [], {}
@@ -1342,6 +1373,7 @@ def map_fieldmap_estimation(
         sessions=[session_id] if isinstance(session_id, str) else session_id,
         fmapless=bool(use_syn) or (ignore_fieldmaps and force_syn),
         force_fmapless=force_syn or (ignore_fieldmaps and use_syn),
+        no_medic=ignore_medic,
         bids_filters=filters,
         anat_suffix=['T1w', 'T2w'],
     )

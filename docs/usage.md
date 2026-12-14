@@ -120,6 +120,49 @@ The full transform chain applied during resampling is therefore (`<coreg>` is `r
 If `session` is selected, *NiBabies* first validates whether all runs can contribute to a common template.
 If the data are incompatible (for example, when only some runs have SDC applied, when all runs are SDC-less but have mixed phase-encoding directions, or when the runs were acquired at differing voxel sizes), *NiBabies* raises an error identifying the offending runs.
 
+### Dynamic fieldmaps (MEDIC)
+
+Multi-echo BOLD runs with both magnitude and phase images can be corrected with
+MEDIC ([Van et al., 2026](https://doi.org/10.1162/IMAG.a.1262)), which estimates one fieldmap per volume from the phase of the
+BOLD series itself.
+The run must have at least two echoes, each with a `part-mag` and a `part-phase`
+image with matching `EchoTime`.
+*NiBabies* processes multi-echo runs with three or more echoes.
+For a run with two echoes, select one echo with `--echo-idx`: MEDIC still
+estimates the fieldmaps from both echoes, and the selected echo is corrected.
+
+To use MEDIC, give every echo of both parts of a run the same `B0FieldIdentifier`,
+unique to that run.
+Set `B0FieldSource` to that identifier on the `part-mag` images only, which are
+the images to correct.
+For example, for two runs:
+
+```
+sub-01/
+  func/
+    sub-01_task-rest_run-1_echo-1_part-mag_bold.json    {"B0FieldIdentifier": "medicrun1", "B0FieldSource": "medicrun1"}
+    sub-01_task-rest_run-1_echo-1_part-phase_bold.json  {"B0FieldIdentifier": "medicrun1"}
+    sub-01_task-rest_run-1_echo-2_part-mag_bold.json    {"B0FieldIdentifier": "medicrun1", "B0FieldSource": "medicrun1"}
+    sub-01_task-rest_run-1_echo-2_part-phase_bold.json  {"B0FieldIdentifier": "medicrun1"}
+    ...
+    sub-01_task-rest_run-2_echo-1_part-mag_bold.json    {"B0FieldIdentifier": "medicrun2", "B0FieldSource": "medicrun2"}
+    sub-01_task-rest_run-2_echo-1_part-phase_bold.json  {"B0FieldIdentifier": "medicrun2"}
+    sub-01_task-rest_run-2_echo-2_part-mag_bold.json    {"B0FieldIdentifier": "medicrun2", "B0FieldSource": "medicrun2"}
+    sub-01_task-rest_run-2_echo-2_part-phase_bold.json  {"B0FieldIdentifier": "medicrun2"}
+    ...
+```
+
+Each volume's fieldmap is applied to that volume in the one-shot resampling of the
+BOLD series, along with head-motion correction.
+The fieldmap is on the grid of the BOLD series, so no fieldmap-to-BOLD registration
+is computed.
+The BOLD reference used for coregistration is corrected with the average of the
+fieldmaps, after aligning each one to the reference with the head-motion transforms.
+
+Intensities are not modulated by the Jacobian of the distortion by default; use
+`--force fmap-jacobian` to enable it.
+To disable MEDIC, use `--ignore medic`.
+
 ## Using the nibabies wrapper
 
 The wrapper will generate a Docker or Singularity command line for you, print it out for reporting purposes, and then execute it without further action needed.

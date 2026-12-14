@@ -379,7 +379,16 @@ NiBabies: Preprocessing workflows for infants v{config.environment.version}"""
         action='store',
         nargs='+',
         default=[],
-        choices=['fieldmaps', 'slicetiming', 'sbref', 't1w', 't2w', 'flair', 'fmap-jacobian'],
+        choices=[
+            'fieldmaps',
+            'medic',
+            'slicetiming',
+            'sbref',
+            't1w',
+            't2w',
+            'flair',
+            'fmap-jacobian',
+        ],
         help='ignore selected aspects of the input dataset to disable corresponding '
         'parts of the workflow (a space delimited list)',
     )
@@ -526,6 +535,18 @@ Useful for further Tedana processing post-NiBabies.""",
             "It is more memory intensive, but also may be more accurate, than 'loglin'. "
             "'loglin' uses log-linear regression. "
             'It is faster and less memory intensive, but may be less accurate.'
+        ),
+    )
+    g_conf.add_argument(
+        '--medic-boldref',
+        action='store',
+        default='mean-field',
+        choices=['mean-field', 'first-field', 'early-field', 'corrected-bold'],
+        help=(
+            'Coregistration reference for runs corrected with MEDIC. '
+            'Added for testing. '
+            'This option is an expert option and may be removed without notice '
+            'in future releases.'
         ),
     )
 

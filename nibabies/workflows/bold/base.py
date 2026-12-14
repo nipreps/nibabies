@@ -64,6 +64,7 @@ def init_bold_apply_wf(
     reference_anat: Anatomical,
     bold_series: list[str],
     fieldmap_id: str | None = None,
+    dynamic_fieldmap: bool = False,
     jacobian: bool = False,
     fallback_total_readout_time: str | float | None = None,
     spaces: 'SpatialReferences',
@@ -110,6 +111,9 @@ def init_bold_apply_wf(
     tpms_from_aseg
         Whether ``anat_tpms`` are binary maps split from an *aseg* segmentation
         (``False`` when they are continuous FSL FAST partial volume maps).
+    dynamic_fieldmap
+        Whether the fieldmap is a per-volume 4D field on the grid of the BOLD
+        series, rather than B-spline coefficients.
 
     Inputs
     ------
@@ -228,6 +232,7 @@ configured with cubic B-spline interpolation.
                 'cortex_mask',
                 'anat_ribbon',
                 # Fieldmap registration
+                'fmap',
                 'fmap_ref',
                 'fmap_coeff',
                 # Volumetric templates
@@ -261,6 +266,7 @@ configured with cubic B-spline interpolation.
     bold_native_wf = init_bold_native_wf(
         bold_series=bold_series,
         fieldmap_id=fieldmap_id,
+        dynamic_fieldmap=dynamic_fieldmap,
         jacobian=jacobian,
         fallback_total_readout_time=fallback_total_readout_time,
         omp_nthreads=omp_nthreads,
@@ -268,6 +274,7 @@ configured with cubic B-spline interpolation.
 
     workflow.connect([
         (inputnode, bold_native_wf, [
+            ('fmap', 'inputnode.fmap'),
             ('fmap_ref', 'inputnode.fmap_ref'),
             ('fmap_coeff', 'inputnode.fmap_coeff'),
             ('run_boldref', 'inputnode.run_boldref'),
@@ -277,6 +284,10 @@ configured with cubic B-spline interpolation.
             ('dummy_scans', 'inputnode.dummy_scans'),
         ]),
     ])  # fmt:skip
+
+    # Outputs cite the fieldmap itself as a source when it is dynamic (MEDIC),
+    # as there is no run-to-fieldmap transform
+    fmap_source = 'fmap' if dynamic_fieldmap else 'run2fmap_xfm'
 
     run_out = bool(nonstd_spaces.intersection(('func', 'run', 'bold', 'boldref', 'sbref')))
     run_out &= config.workflow.level == 'full'
@@ -297,7 +308,7 @@ configured with cubic B-spline interpolation.
             (inputnode, ds_bold_native_wf, [
                 ('run_mask', 'inputnode.bold_mask'),
                 ('motion_xfm', 'inputnode.motion_xfm'),
-                ('run2fmap_xfm', 'inputnode.run2fmap_xfm'),
+                (fmap_source, 'inputnode.run2fmap_xfm'),
                 ('run2template_xfm', 'inputnode.run2template_xfm'),
             ]),
             (bold_native_wf, ds_bold_native_wf, [
@@ -363,6 +374,7 @@ configured with cubic B-spline interpolation.
         metadata=all_metadata[0],
         fallback_total_readout_time=fallback_total_readout_time,
         fieldmap_id=fieldmap_id if not multiecho else None,
+        dynamic_fieldmap=dynamic_fieldmap,
         omp_nthreads=omp_nthreads,
         mem_gb=mem_gb,
         jacobian=jacobian,
@@ -374,6 +386,7 @@ configured with cubic B-spline interpolation.
         (inputnode, bold_anat_wf, [
             ('anat_preproc', 'inputnode.target_ref_file'),
             ('anat_mask', 'inputnode.target_mask'),
+            ('fmap', 'inputnode.fmap'),
             ('fmap_ref', 'inputnode.fmap_ref'),
             ('fmap_coeff', 'inputnode.fmap_coeff'),
             ('run_boldref', 'inputnode.run_boldref'),
@@ -405,7 +418,7 @@ configured with cubic B-spline interpolation.
                 ('run_boldref', 'inputnode.run_boldref'),
                 ('template2anat_xfm', 'inputnode.template2anat_xfm'),
                 ('motion_xfm', 'inputnode.motion_xfm'),
-                ('run2fmap_xfm', 'inputnode.run2fmap_xfm'),
+                (fmap_source, 'inputnode.run2fmap_xfm'),
                 ('run2template_xfm', 'inputnode.run2template_xfm'),
             ]),
             (bold_native_wf, ds_bold_anat_wf, [('outputnode.t2star_map', 'inputnode.t2star')]),
@@ -424,6 +437,7 @@ configured with cubic B-spline interpolation.
             metadata=all_metadata[0],
             fallback_total_readout_time=fallback_total_readout_time,
             fieldmap_id=fieldmap_id if not multiecho else None,
+            dynamic_fieldmap=dynamic_fieldmap,
             omp_nthreads=omp_nthreads,
             mem_gb=mem_gb,
             jacobian=jacobian,
@@ -444,6 +458,7 @@ configured with cubic B-spline interpolation.
                 ('std_mask', 'inputnode.target_mask'),
                 ('anat2std_xfm', 'inputnode.anat2std_xfm'),
                 ('std_resolution', 'inputnode.resolution'),
+                ('fmap', 'inputnode.fmap'),
                 ('fmap_ref', 'inputnode.fmap_ref'),
                 ('fmap_coeff', 'inputnode.fmap_coeff'),
                 ('run_boldref', 'inputnode.run_boldref'),
@@ -465,7 +480,7 @@ configured with cubic B-spline interpolation.
                 ('run_boldref', 'inputnode.run_boldref'),
                 ('template2anat_xfm', 'inputnode.template2anat_xfm'),
                 ('motion_xfm', 'inputnode.motion_xfm'),
-                ('run2fmap_xfm', 'inputnode.run2fmap_xfm'),
+                (fmap_source, 'inputnode.run2fmap_xfm'),
                 ('run2template_xfm', 'inputnode.run2template_xfm'),
             ]),
             (bold_native_wf, ds_bold_std_wf, [('outputnode.t2star_map', 'inputnode.t2star')]),
@@ -537,6 +552,7 @@ Non-gridded (surface) resamplings were performed using `mri_vol2surf`
             metadata=all_metadata[0],
             fallback_total_readout_time=fallback_total_readout_time,
             fieldmap_id=fieldmap_id if not multiecho else None,
+            dynamic_fieldmap=dynamic_fieldmap,
             omp_nthreads=omp_nthreads,
             mem_gb=mem_gb,
             jacobian=jacobian,
@@ -626,6 +642,7 @@ excluding voxels whose time-series have a locally high coefficient of variation.
                 ('mniinfant_mask', 'inputnode.target_ref_file'),
                 ('mniinfant_mask', 'inputnode.target_mask'),
                 ('anat2mniinfant_xfm', 'inputnode.anat2std_xfm'),
+                ('fmap', 'inputnode.fmap'),
                 ('fmap_ref', 'inputnode.fmap_ref'),
                 ('fmap_coeff', 'inputnode.fmap_coeff'),
                 ('run_boldref', 'inputnode.run_boldref'),

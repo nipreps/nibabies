@@ -15,7 +15,7 @@ from sdcflows.utils.wrangler import find_estimators
 
 from ... import config
 from ...utils.testing import write_derivatives
-from ..base import get_estimator, init_nibabies_wf
+from ..base import get_estimator, init_nibabies_wf, map_fieldmap_estimation
 from ..tests import mock_config
 
 BASE_LAYOUT = {
@@ -508,6 +508,165 @@ def test_init_nibabies_wf_precomputed_fmap(monkeypatch, tmp_path, precomputed):
     # The run selects its fieldmap from the merged precomputed and estimated fieldmaps
     (fmap_select,) = [wf.get_node(n) for n in names if '.fmap_select_' in n]
     assert fmap_select.inputs.key == 'pepolar'
+
+
+def _medic_spec():
+    """Multi-echo complex BOLD with MEDIC estimation inputs and an SBRef."""
+    metadata = {
+        'RepetitionTime': 2.0,
+        'PhaseEncodingDirection': 'j',
+        'TotalReadoutTime': 0.6,
+    }
+    spec = deepcopy(BASE_LAYOUT)
+    spec['01']['func'] = [
+        *(
+            {
+                'task': 'rest',
+                'run': 1,
+                'echo': echo,
+                'part': part,
+                'suffix': 'bold',
+                'metadata': {
+                    **metadata,
+                    'EchoTime': 0.015 * echo,
+                    # Every mag and phase echo is an input to the estimation;
+                    # only the magnitude echoes are corrected by it.
+                    'B0FieldIdentifier': 'medicrun1',
+                    **({'B0FieldSource': 'medicrun1'} if part == 'mag' else {}),
+                },
+            }
+            for echo in (1, 2)
+            for part in ('mag', 'phase')
+        ),
+        {'task': 'rest', 'run': 1, 'suffix': 'sbref', 'metadata': {**metadata, 'EchoTime': 0.03}},
+    ]
+    del spec['01']['fmap']
+    return spec
+
+
+def _medic_bids(tmp_path):
+    bids_dir = tmp_path / 'bids'
+    generate_bids_skeleton(bids_dir, _medic_spec())
+    df = pd.DataFrame({'participant_id': ['sub-01'], 'age_months': ['1']})
+    df.to_csv(str(bids_dir / 'participants.tsv'), sep='\t', index=False)
+    img = nb.Nifti1Image(np.zeros((10, 10, 10, 10)), np.eye(4))
+    for img_path in bids_dir.glob('sub-01/*/*.nii.gz'):
+        img.to_filename(img_path)
+    return bids_dir
+
+
+def _edges(wf, src, dst):
+    """Return the ``(source_field, destination_field)`` connections from src to dst."""
+    return [
+        conn
+        for u, v, data in wf._graph.edges(data=True)
+        if u is src and v is dst
+        for conn in data['connect']
+    ]
+
+
+@pytest.mark.parametrize('ignore_fieldmaps', [True, False])
+@pytest.mark.parametrize('ignore_medic', [True, False])
+def test_map_fieldmap_estimation_medic(tmp_path, ignore_medic, ignore_fieldmaps):
+    """MEDIC estimators are discovered unless MEDIC or all fieldmaps are ignored."""
+    bids_dir = tmp_path / 'bids'
+    generate_bids_skeleton(bids_dir, _medic_spec())
+    layout = bids.BIDSLayout(bids_dir)
+    bold_data = [
+        sorted(
+            layout.get(
+                subject='01',
+                suffix='bold',
+                part='mag',
+                extension='.nii.gz',
+                return_type='file',
+            ),
+            key=lambda f: layout.get_metadata(f)['EchoTime'],
+        )
+    ]
+
+    estimators, _ = map_fieldmap_estimation(
+        layout=layout,
+        subject_id='01',
+        session_id=None,
+        bold_data=bold_data,
+        ignore_fieldmaps=ignore_fieldmaps,
+        ignore_medic=ignore_medic,
+        use_syn=False,
+        force_syn=False,
+        filters=None,
+    )
+
+    assert any(est.is_dynamic for est in estimators) is (not ignore_medic and not ignore_fieldmaps)
+
+
+def test_init_nibabies_wf_medic(monkeypatch, tmp_path):
+    from niworkflows import data as nwdata
+
+    monkeypatch.setenv('SUBJECTS_DIR', '/opt/freesurfer/subjects')
+    bids_dir = _medic_bids(tmp_path)
+    with mock_config(bids_dir=bids_dir):
+        config.workflow.bold_coreg_level = 'run'
+        # Two echoes are fewer than multi-echo processing needs: process the first
+        monkeypatch.setattr(config.execution, 'echo_idx', 1)
+        wf = init_nibabies_wf([('01', None)])
+
+    sub_wf = wf.get_node('single_subject_sub-01_wf')
+
+    def get_one(prefix):
+        nodes = [n for n in sub_wf._graph.nodes if n.name.startswith(prefix)]
+        assert len(nodes) == 1, prefix
+        return nodes[0]
+
+    fmap_select = get_one('fmap_select_')
+    bold_fit = get_one('bold_fit_')
+    bold_apply = get_one('bold_apply_')
+    reports = get_one('func_fit_reports_')
+
+    # The MEDIC fieldmap reaches the fit and apply workflows through the estimator-keyed selector
+    assert ('fmap', 'inputnode.fmap') in _edges(sub_wf, fmap_select, bold_fit)
+    assert ('fmap', 'inputnode.fmap') in _edges(sub_wf, fmap_select, bold_apply)
+
+    # The report's fieldmap reference is the HMC boldref, on the BOLD grid, so the
+    # run-to-fieldmap transform is the identity
+    assert ('outputnode.hmc_boldref', 'inputnode.fmap_ref') in _edges(sub_wf, bold_fit, reports)
+    assert ('fmap_ref', 'inputnode.fmap_ref') not in _edges(sub_wf, fmap_select, reports)
+    assert reports.get_node('inputnode').inputs.run2fmap_xfm == str(
+        nwdata.load('itkIdentityTransform.txt')
+    )
+
+    # The per-frame field is applied in the source space of each volume
+    assert bold_fit.get_node('check_fmap') is not None
+    assert bold_fit.get_node('unwarp_boldref').inputs.fieldmap_space == 'source'
+
+
+def test_init_nibabies_wf_precomputed_medic_fmap(monkeypatch, tmp_path):
+    monkeypatch.setenv('SUBJECTS_DIR', '/opt/freesurfer/subjects')
+    bids_dir = _medic_bids(tmp_path)
+    # A dynamic fieldmap has no coefficients
+    deriv_dir = write_derivatives(
+        tmp_path / 'derivatives', ['fieldmap', 'magnitude'], fmapid='medicrun1'
+    )
+
+    with mock_config(bids_dir=bids_dir):
+        config.workflow.bold_coreg_level = 'run'
+        monkeypatch.setattr(config.execution, 'echo_idx', 1)
+        monkeypatch.setattr(config.execution, 'derivatives', {'nibabies': deriv_dir})
+        wf = init_nibabies_wf([('01', None)])
+
+    names = wf.list_node_names()
+
+    def get_one(suffix):
+        (node,) = [wf.get_node(n) for n in names if n.endswith(suffix)]
+        return node
+
+    fmap = deriv_dir / 'sub-01' / 'fmap'
+    assert not any('fmap_preproc_wf' in name for name in names)
+    assert get_one('.fmap_id_merge').inputs.in1 == ['medicrun1']
+    assert get_one('.fmap_coeff_merge').inputs.in1 == [None]
+    assert get_one('.fmap_merge').inputs.in1 == [
+        str(fmap / 'sub-01_fmapid-medicrun1_desc-preproc_fieldmap.nii.gz')
+    ]
 
 
 @pytest.mark.parametrize('space', ['T1w', 'T2w'])

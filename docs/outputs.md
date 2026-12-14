@@ -354,6 +354,9 @@ sub-<subject_label>/[ses-<session_label>/]
     sub-<subject_label>_[specifiers]_from-run_to-auto000XX_mode-image_desc-fmap_xfm.txt
 ```
 
+Dynamic fieldmaps (MEDIC) are on the grid of the BOLD series, so no fieldmap
+registration transform is generated for them.
+
 :::{note}
 Fieldmap registration outputs are part of the *minimal* processing level.
 :::

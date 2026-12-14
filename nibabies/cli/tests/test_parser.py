@@ -429,3 +429,26 @@ def test_reuse_config(tmp_path):
     for v in ('execution.run_uuid', 'execution.nibabies_dir'):
         assert reused_config[v] != overridden_config[v]
     _reset_config()
+
+
+@pytest.mark.parametrize(
+    ('args', 'expected'),
+    [
+        ([], 'mean-field'),
+        (['--medic-boldref', 'first-field'], 'first-field'),
+    ],
+)
+def test_medic_boldref_flag(tmp_path, minimal_bids, args, expected):
+    parse_args(
+        args=[
+            str(minimal_bids),
+            str(tmp_path / 'out'),
+            'participant',
+            '-w',
+            str(tmp_path / 'work'),
+            '--skip-bids-validation',
+            *args,
+        ]
+    )
+    assert config.workflow.medic_boldref == expected
+    _reset_config()
