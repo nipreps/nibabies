@@ -810,7 +810,7 @@ def _grid_image(path, affine, shape=(6, 7, 8, 3)):
 
 
 def test_CheckFieldmapGrid_invalid_sform(tmp_path, monkeypatch):
-    """A MEDIC fieldmap keeps an invalid sform that fMRIPrep replaces in the BOLD series."""
+    """A MEDIC fieldmap keeps an invalid sform that NiBabies replaces in the BOLD series."""
     monkeypatch.chdir(tmp_path)
     shape = (6, 7, 8, 3)
     qform = np.eye(4)

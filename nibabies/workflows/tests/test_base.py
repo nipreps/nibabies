@@ -600,13 +600,14 @@ def test_map_fieldmap_estimation_medic(tmp_path, ignore_medic, ignore_fieldmaps)
     assert any(est.is_dynamic for est in estimators) is (not ignore_medic and not ignore_fieldmaps)
 
 
-def test_init_nibabies_wf_medic(monkeypatch, tmp_path):
+@pytest.mark.parametrize('bold_coreg_level', ['run', 'session'])
+def test_init_nibabies_wf_medic(monkeypatch, tmp_path, bold_coreg_level):
     from niworkflows import data as nwdata
 
     monkeypatch.setenv('SUBJECTS_DIR', '/opt/freesurfer/subjects')
     bids_dir = _medic_bids(tmp_path)
     with mock_config(bids_dir=bids_dir):
-        config.workflow.bold_coreg_level = 'run'
+        config.workflow.bold_coreg_level = bold_coreg_level
         # Two echoes are fewer than multi-echo processing needs: process the first
         monkeypatch.setattr(config.execution, 'echo_idx', 1)
         wf = init_nibabies_wf([('01', None)])

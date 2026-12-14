@@ -340,16 +340,16 @@ class CheckFieldmapGrid(SimpleInterface):
                 message += (
                     'This usually happens when a precomputed MEDIC fieldmap comes from another '
                     'run or resolution. Delete the precomputed fieldmap for this run, or '
-                    'replace it with one estimated from this run, and run fMRIPrep again.'
+                    'replace it with one estimated from this run, and run NiBabies again.'
                 )
             else:
                 message += (
                     'This usually happens when the sform of the BOLD series is invalid: '
-                    'fMRIPrep replaces it when reading the BOLD series, but the fieldmap was '
+                    'NiBabies replaces it when reading the BOLD series, but the fieldmap was '
                     'estimated from the original headers. Repair the headers of the part-mag '
                     'and part-phase NIfTI files of this run so that their sform and qform are '
                     'valid and agree, delete any precomputed MEDIC fieldmap for this run, and '
-                    'run fMRIPrep again.'
+                    'run NiBabies again.'
                 )
             raise ValueError(message)
 

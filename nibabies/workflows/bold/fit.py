@@ -727,7 +727,7 @@ def init_bold_fit_wf(
             # Correct each BOLD volume with its own fieldmap and head-motion transform,
             # and average the corrected volumes after the dummy scans
             corrected_bold = pe.Node(
-                ResampleSeries(),
+                ResampleSeries(num_threads=omp_nthreads),
                 name='corrected_bold',
                 n_procs=omp_nthreads,
                 mem_gb=mem_gb['resampled'],
