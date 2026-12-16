@@ -330,10 +330,13 @@ def init_bold_fit_wf(
     if not hmc_boldref:
         config.loggers.workflow.info('Stage 1: Adding HMC boldref workflow')
         hmc_boldref_wf = init_raw_boldref_wf(
+            mem_gb=mem_gb['filesize'],
             name='hmc_boldref_wf',
             bold_file=bold_file,
             multiecho=multiecho,
             ref_frame_start=config.workflow.hmc_bold_frame,
+            use_low_motion_frames=config.workflow.use_low_motion_reference,
+            low_motion_frame_count=config.workflow.low_motion_frame_count
         )
         hmc_boldref_wf.inputs.inputnode.dummy_scans = config.workflow.dummy_scans
 
@@ -464,6 +467,7 @@ def init_bold_fit_wf(
         # If sbref files are available, add them to the list of sources
         if sbref_files and nb.load(sbref_files[0]).ndim > 3:
             raw_sbref_wf = init_raw_boldref_wf(
+                mem_gb=mem_gb['filesize'],
                 name='raw_sbref_wf',
                 bold_file=sbref_files[0],
                 multiecho=len(sbref_files) > 1,

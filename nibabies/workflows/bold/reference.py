@@ -20,19 +20,24 @@
 #
 #     https://www.nipreps.org/community/licensing/
 #
-from nipype.interfaces import utility as niu
+from nibabies import config
+from nipype.interfaces import utility as niu, fsl
 from nipype.pipeline import engine as pe
 from niworkflows.engine.workflows import LiterateWorkflow as Workflow
 from niworkflows.interfaces.header import ValidateImage
 from niworkflows.utils.misc import pass_dummy_scans
 
 DEFAULT_MEMORY_MIN_GB = 0.01
-
+LOGGER = config.loggers.workflow
+LOW_MOTION_FRAME_COUNT_DEFAULT = 5
 
 def init_raw_boldref_wf(
+    mem_gb: float,
     bold_file: str | None = None,
     multiecho: bool = False,
     ref_frame_start: int | str = 16,
+    use_low_motion_frames: bool = False,
+    low_motion_frame_count: int = LOW_MOTION_FRAME_COUNT_DEFAULT,
     name: str = 'raw_boldref_wf',
 ):
     """
@@ -54,6 +59,8 @@ def init_raw_boldref_wf(
 
     Parameters
     ----------
+    mem_gb : :obj:`float`
+        Size of BOLD file in GB
     bold_file : :obj:`str`
         BOLD series NIfTI file
     multiecho : :obj:`bool`
@@ -61,6 +68,12 @@ def init_raw_boldref_wf(
     ref_frame_start: :obj:`int` or :obj:`str`
         BOLD frame to start creating the reference map from. If 'auto', use a heuristic to find a single low-motion BOLD reference frame out of each timeseries.
         instead of running RobustAverage over all frames after ref_frame_start.
+    use_low_motion_frames: :obj:`bool`
+        Run a first pass of MCFLIRT on the BOLD timeseries to get an initial estimate for FD, then
+        create the BOLD reference using N contiguous low-motion frames (N is set by `low_motion_frame_count`).
+        This is calculated by lowest average FD across N contiguous timepoints.
+    low_motion_frame_count: :obj:`int`
+        Number of frames to use with `use_low_motion_frames`.
     name : :obj:`str`
         Name of workflow (default: ``raw_boldref_wf``)
 
@@ -128,24 +141,37 @@ using a custom methodology of *NiBabies*, for use in head motion correction.
         ])
     ])  # fmt:skip
 
-    select_frames = pe.Node(
-        niu.Function(function=_select_frames, output_names=['start_frame', 't_mask']),
-        name='select_frames',
-    )
-    select_frames.inputs.ref_frame_start = ref_frame_start
-
-    gen_avg = pe.Node(RobustAverage(mc_method='FSL'), name='gen_avg', mem_gb=1)
-    workflow.connect([
-        (validation_and_dummies_wf, gen_avg, [
-            ('outputnode.bold_file', 'in_file'),
-        ]),
-        (validation_and_dummies_wf, select_frames, [
-            ('outputnode.bold_file', 'in_file'),
-            ('outputnode.skip_vols', 'dummy_scans'),
-        ]),
-        (select_frames, gen_avg, [('t_mask', 't_mask')]),
-        (gen_avg, outputnode, [('out_file', 'boldref')]),
-    ])  # fmt:skip
+    if use_low_motion_frames:
+        if low_motion_frame_count < 1:
+            LOGGER.warning(
+                "low_motion_frame count must be at least 1. "
+                f"Received {low_motion_frame_count}. "
+                "Defaulting to {LOW_MOTION_FRAME_COUNT_DEFAULT}."
+            )
+            low_motion_frame_count = LOW_MOTION_FRAME_COUNT_DEFAULT
+        initial_mcflirt = pe.Node(
+            fsl.MCFLIRT(save_rms=True),
+            name='mcflirt',
+            mem_gb = mem_gb * 3
+        )
+    else:
+        select_frames = pe.Node(
+            niu.Function(function=_select_frames, output_names=['start_frame', 't_mask']),
+            name='select_frames',
+        )
+        select_frames.inputs.ref_frame_start = ref_frame_start
+        gen_avg = pe.Node(RobustAverage(mc_method='FSL'), name='gen_avg', mem_gb=1)
+        workflow.connect([
+            (validation_and_dummies_wf, gen_avg, [
+                ('outputnode.bold_file', 'in_file'),
+            ]),
+            (validation_and_dummies_wf, select_frames, [
+                ('outputnode.bold_file', 'in_file'),
+                ('outputnode.skip_vols', 'dummy_scans'),
+            ]),
+            (select_frames, gen_avg, [('t_mask', 't_mask')]),
+            (gen_avg, outputnode, [('out_file', 'boldref')]),
+        ])  # fmt:skip
     return workflow
 
 
@@ -175,6 +201,37 @@ def _select_frames(
     t_mask = np.array([False] * img_len, dtype=bool)
     t_mask[start_frame:] = True
     return start_frame, list(t_mask)
+
+
+def _detect_reference_frame_with_MCFLIRT(
+    in_file: str, ref_frame_start: int, out_file: str, dummy_scans: int | None = None
+) -> tuple[str, int]:
+    import warnings
+
+    import nibabel as nb
+    import numpy as np
+    import nipype.interfaces.fsl as fsl
+
+    start_frame = max(ref_frame_start, dummy_scans) if dummy_scans else ref_frame_start
+
+    img = nb.load(in_file)
+    ts = img.get_fdata(dtype='float32')
+    img_len = ts.shape[3]
+    if start_frame >= img_len:
+        warnings.warn(
+            f'Caculating the BOLD reference starting on frame {start_frame} but only {img_len} '
+            'volumes in BOLD file, so using last volume.',
+            stacklevel=1,
+        )
+        start_frame = img_len - 1
+
+    ts = ts[..., start_frame:]
+    ts = np.clip(ts, a_min=np.percentile(ts, 0.2), a_max=np.percentile(ts, 99.8))
+    ts_mean = np.nanmean(ts, axis=3)
+    chosen_frame = np.argmin(np.sum((ts - ts_mean[..., np.newaxis]) ** 2, axis=(0, 1, 2)))
+    chosen_frame_img = nb.Nifti1Image(np.squeeze(ts[..., chosen_frame]), affine=img.affine)
+    nb.save(chosen_frame_img, out_file)
+    return out_file, chosen_frame
 
 
 def init_validation_and_dummies_wf(
