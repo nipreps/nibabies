@@ -593,6 +593,8 @@ class workflow(_Config):
     """Level of preprocessing to complete. One of ['minimal', 'resampling', 'full']."""
     longitudinal = False
     """Run FreeSurfer ``recon-all`` with the ``-logitudinal`` flag."""
+    low_motion_frame_count = 5
+    """Number of frames to average together if `config.workflow.use_low_motion_reference` is active."""
     medial_surface_nan = None
     """Fill medial surface with :abbr:`NaNs (not-a-number)` when sampling."""
     multi_step_reg = True
@@ -632,6 +634,8 @@ class workflow(_Config):
     use_syn_sdc = None
     """Run *fieldmap-less* susceptibility-derived distortions estimation
     in the absence of any alternatives."""
+    use_low_motion_reference = False
+    """Create BOLD reference by averaging the N lowest-motion frames (N is determined by `config.workflow.low_motion_reference_frame_count`)"""
     me_t2s_fit_method = 'curvefit'
     """The method by which to estimate T2*/S0 for multi-echo data"""
 

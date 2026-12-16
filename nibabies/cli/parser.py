@@ -804,6 +804,21 @@ discourage its usage.""",
         help='Frame to start head motion estimation on BOLD.',
     )
     g_baby.add_argument(
+        '--use-low-motion-reference',
+        action='store_true',
+        dest='use_low_motion_reference',
+        help='If set, create a BOLD reference for each run by averaging the N-lowest-motion '
+        'timepoints. Relative motion is calculated from an initial pass of MCFLIRT, and the '
+        'number of frames used in the average is set by --low-motion-frame-count.',
+    )
+    g_baby.add_argument(
+        '--low-motion-frame-count',
+        type=int,
+        default=5,
+        dest='low_motion_frame_count',
+        help='Number of frames to use when --use-low-motion-reference is enabled. Default is 5.',
+    )
+    g_baby.add_argument(
         '--norm-csf',
         action='store_true',
         help='Replace low intensity voxels in CSF mask with average',
