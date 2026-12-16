@@ -159,7 +159,7 @@ using a custom methodology of *NiBabies*, for use in head motion correction.
         select_low_motion_frames = pe.Node(
             niu.Function(
                 function=_select_low_motion_frames, 
-                output_names=['lowest_motion_frames', 't_mask'],
+                output_names=['t_mask'],
             ),
             name='select_low_motion_frames'
         )
@@ -240,7 +240,7 @@ def _select_low_motion_frames(
     frame_count: int,
     ref_frame_start: int,
     dummy_scans: int | None = None
-) -> tuple[list[int], list[bool]]:
+) -> list[bool]:
     if frame_count < 1:
         raise ValueError(f"frame_count should be at least 1, received {frame_count}.")
     
@@ -264,7 +264,7 @@ def _select_low_motion_frames(
     t_mask = [False] * len(rel_motion) + 1
     for idx in lowest_motion_frames:
         t_mask[idx] = True
-    return list(lowest_motion_frames), t_mask
+    return t_mask
    
 def init_validation_and_dummies_wf(
     bold_file: str | None = None,
