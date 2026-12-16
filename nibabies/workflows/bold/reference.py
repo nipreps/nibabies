@@ -261,7 +261,7 @@ def _select_low_motion_frames(
         )
         start_frame = 0
     lowest_motion_frames = np.argsort(rel_motion[start_frame:])[:frame_count] + 1  # rel_motion short of BOLD length by 1 frame
-    t_mask = [False] * len(rel_motion) + 1
+    t_mask = [False] * (len(rel_motion) + 1)
     for idx in lowest_motion_frames:
         t_mask[idx] = True
     return t_mask
