@@ -819,12 +819,6 @@ discourage its usage.""",
         help='Number of frames to use when --use-low-motion-reference is enabled. Default is 5.',
     )
     g_baby.add_argument(
-        '--use-low-motion-reference',
-        action='store_true',
-        dest='use_low_motion_reference',
-        help='Frame to start head motion estimation on BOLD.',
-    )
-    g_baby.add_argument(
         '--norm-csf',
         action='store_true',
         help='Replace low intensity voxels in CSF mask with average',
