@@ -34,6 +34,7 @@ DEFAULT_MEMORY_MIN_GB = 0.01
 LOGGER = config.loggers.workflow
 LOW_MOTION_FRAME_COUNT_DEFAULT = 5
 
+
 def init_raw_boldref_wf(
     mem_gb: float,
     bold_file: str | None = None,
@@ -146,52 +147,76 @@ using a custom methodology of *NiBabies*, for use in head motion correction.
     if use_low_motion_frames:
         if low_motion_frame_count < 1:
             LOGGER.warning(
-                "low_motion_frame count must be at least 1. "
-                f"Received {low_motion_frame_count}. "
-                "Defaulting to {LOW_MOTION_FRAME_COUNT_DEFAULT}."
+                'low_motion_frame count must be at least 1. '
+                f'Received {low_motion_frame_count}. '
+                'Defaulting to {LOW_MOTION_FRAME_COUNT_DEFAULT}.'
             )
             low_motion_frame_count = LOW_MOTION_FRAME_COUNT_DEFAULT
         initial_mcflirt = pe.Node(
-            fsl.MCFLIRT(save_rms=True),
-            name='initial_mcflirt',
-            mem_gb = mem_gb * 3
+            fsl.MCFLIRT(save_rms=True), name='initial_mcflirt', mem_gb=mem_gb * 3
         )
         select_low_motion_frames = pe.Node(
             niu.Function(
-                function=_select_low_motion_frames, 
+                function=_select_low_motion_frames,
                 output_names=['t_mask'],
             ),
-            name='select_low_motion_frames'
+            name='select_low_motion_frames',
         )
         select_low_motion_frames.inputs.ref_frame_start = ref_frame_start
         select_low_motion_frames.inputs.frame_count = low_motion_frame_count
-        workflow.connect([
-            (validation_and_dummies_wf, initial_mcflirt, [
-                ('outputnode.bold_file', 'in_file'),
-            ]),
-            (validation_and_dummies_wf, select_low_motion_frames, [
-                ('outputnode.skip_vols', 'dummy_scans'),
-            ]),
-            (validation_and_dummies_wf, gen_avg, [
-                ('outputnode.bold_file', 'in_file'),
-            ]),
-            (initial_mcflirt, select_low_motion_frames, [
-                ('rms_files', 'in_files'),
-            ]),
-            (select_low_motion_frames, gen_avg, [
-                ('t_mask', 't_mask'),
-            ]),
-            (gen_avg, outputnode, [
-                ('out_file', 'boldref'),
-            ]),
-        ])
+        workflow.connect(
+            [
+                (
+                    validation_and_dummies_wf,
+                    initial_mcflirt,
+                    [
+                        ('outputnode.bold_file', 'in_file'),
+                    ],
+                ),
+                (
+                    validation_and_dummies_wf,
+                    select_low_motion_frames,
+                    [
+                        ('outputnode.skip_vols', 'dummy_scans'),
+                    ],
+                ),
+                (
+                    validation_and_dummies_wf,
+                    gen_avg,
+                    [
+                        ('outputnode.bold_file', 'in_file'),
+                    ],
+                ),
+                (
+                    initial_mcflirt,
+                    select_low_motion_frames,
+                    [
+                        ('rms_files', 'in_files'),
+                    ],
+                ),
+                (
+                    select_low_motion_frames,
+                    gen_avg,
+                    [
+                        ('t_mask', 't_mask'),
+                    ],
+                ),
+                (
+                    gen_avg,
+                    outputnode,
+                    [
+                        ('out_file', 'boldref'),
+                    ],
+                ),
+            ]
+        )
     else:
         select_frames = pe.Node(
             niu.Function(function=_select_frames, output_names=['start_frame', 't_mask']),
             name='select_frames',
         )
         select_frames.inputs.ref_frame_start = ref_frame_start
-        
+
         workflow.connect([
             (validation_and_dummies_wf, gen_avg, [
                 ('outputnode.bold_file', 'in_file'),
@@ -234,16 +259,15 @@ def _select_frames(
     return start_frame, list(t_mask)
 
 
-
 def _select_low_motion_frames(
     in_files: list[os.PathLike],
     frame_count: int,
     ref_frame_start: int,
-    dummy_scans: int | None = None
+    dummy_scans: int | None = None,
 ) -> list[bool]:
     if frame_count < 1:
-        raise ValueError(f"frame_count should be at least 1, received {frame_count}.")
-    
+        raise ValueError(f'frame_count should be at least 1, received {frame_count}.')
+
     import warnings
     import numpy as np
 
@@ -255,17 +279,20 @@ def _select_low_motion_frames(
     start_frame = max(ref_frame_start, dummy_scans, 0) if dummy_scans else max(ref_frame_start, 0)
     if start_frame >= len(rel_motion):
         warnings.warn(
-            f'Searching for low motion frames starting from index {start_frame} but only {len(rel_motion)+1} '
+            f'Searching for low motion frames starting from index {start_frame} but only {len(rel_motion) + 1} '
             'volumes in BOLD file. Starting search from the 2nd timepoint.',
             stacklevel=1,
         )
         start_frame = 0
-    lowest_motion_frames = np.argsort(rel_motion[start_frame:])[:frame_count] + 1  # rel_motion short of BOLD length by 1 frame
+    lowest_motion_frames = (
+        np.argsort(rel_motion[start_frame:])[:frame_count] + 1
+    )  # rel_motion short of BOLD length by 1 frame
     t_mask = [False] * (len(rel_motion) + 1)
     for idx in lowest_motion_frames:
         t_mask[idx] = True
     return t_mask
-   
+
+
 def init_validation_and_dummies_wf(
     bold_file: str | None = None,
     name: str = 'validation_and_dummies_wf',
