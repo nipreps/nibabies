@@ -165,7 +165,7 @@ using a custom methodology of *NiBabies*, for use in head motion correction.
         )
         select_low_motion_frames.inputs.ref_frame_start = ref_frame_start
         select_low_motion_frames.inputs.frame_count = low_motion_frame_count
-        workflow.connect(
+        workflow.connect([
             (validation_and_dummies_wf, initial_mcflirt, [
                 ('outputnode.bold_file', 'in_file'),
             ]),
@@ -178,9 +178,13 @@ using a custom methodology of *NiBabies*, for use in head motion correction.
             (initial_mcflirt, select_low_motion_frames, [
                 ('rms_files', 'in_files'),
             ]),
-            (select_low_motion_frames, gen_avg, [('t_mask', 't_mask')]),
-            (gen_avg, outputnode, [('out_file', 'boldref')]),
-        )
+            (select_low_motion_frames, gen_avg, [
+                ('t_mask', 't_mask'),
+            ]),
+            (gen_avg, outputnode, [
+                ('out_file', 'boldref'),
+            ]),
+        ])
     else:
         select_frames = pe.Node(
             niu.Function(function=_select_frames, output_names=['start_frame', 't_mask']),
