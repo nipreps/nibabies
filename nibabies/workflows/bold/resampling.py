@@ -803,14 +803,14 @@ surface space.
         density=fslr_density,
         hemi='L',
         desc='nomedialwall',
-        suffix='dparc',
+        suffix='mask',
     )
     gen_cifti.inputs.roi_right = tf.get(
         'fsLR',
         density=fslr_density,
         hemi='R',
         desc='nomedialwall',
-        suffix='dparc',
+        suffix='mask',
     )
     gen_cifti_metadata = pe.Node(
         niu.Function(function=_gen_metadata, output_names=['out_metadata']),
