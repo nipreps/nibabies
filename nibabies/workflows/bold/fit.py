@@ -476,7 +476,7 @@ def init_bold_fit_wf(
             workflow.connect(raw_sbref_wf, 'outputnode.boldref', fmapref_buffer, 'sbref_files')
 
         # TODO: Use the premask option here to avoid registering to MNI152NLin2009cAsym
-        enhance_boldref_wf = init_enhance_and_skullstrip_bold_wf(omp_nthreads=omp_nthreads)
+        enhance_boldref_wf = init_enhance_and_skullstrip_bold_wf(omp_nthreads=omp_nthreads, pre_mask=True)
         coreg_ref_source_files = pe.Node(
             niu.Merge(3), name='coreg_ref_source_files', run_without_submitting=True
         )
