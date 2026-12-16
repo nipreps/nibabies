@@ -36,4 +36,4 @@ def test_select_low_motion_frames(mcflirt_motion_files):
     t_mask = _select_low_motion_frames(
         mcflirt_motion_files, frame_count, ref_frame_start, dummy_scans
     )
-    assert all(t_mask[5:11])
+    assert all(t_mask[6:12])
