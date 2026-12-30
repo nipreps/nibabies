@@ -788,6 +788,13 @@ discourage its usage.""",
         help='Method to use for surface reconstruction.',
     )
     g_baby.add_argument(
+        '--mcribs-dir',
+        metavar='PATH',
+        type=Path,
+        help='Path to existing M-CRIB-S output directory to reuse '
+        '(default: OUTPUT_DIR/sourcedata/mcribs).',
+    )
+    g_baby.add_argument(
         '--reference-anat',
         '--reference-anatomical',
         choices=('T1w', 'T2w'),
@@ -958,7 +965,7 @@ applied."""
             case _:
                 pass
 
-    if config.workflow.surface_recon_method == 'mcribs':
+    if config.execution.mcribs_dir is None and config.workflow.surface_recon_method == 'mcribs':
         match output_layout:
             case 'bids':
                 config.execution.mcribs_dir = output_dir / 'sourcedata' / 'mcribs'
@@ -970,6 +977,8 @@ applied."""
                 )
             case _:
                 pass
+
+    if config.execution.mcribs_dir is not None:
         # Ensure the directory is created
         config.execution.mcribs_dir.mkdir(exist_ok=True, parents=True)
 

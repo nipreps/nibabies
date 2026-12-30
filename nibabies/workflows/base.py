@@ -367,6 +367,24 @@ It is released under the [CC0]\
         else:
             recon_method = 'freesurfer'
 
+    if (
+        recon_method == 'mcribs'
+        and config.execution.mcribs_dir is None
+        and config.execution.output_dir is not None
+    ):
+        match config.execution.output_layout:
+            case 'legacy':
+                config.execution.mcribs_dir = config.execution.output_dir / 'mcribs'
+            case 'multiverse':
+                config.execution.mcribs_dir = (
+                    config.execution.nibabies_dir
+                    / 'sourcedata'
+                    / f'mcribs-{config.execution.parameters_hash}'
+                )
+            case _:
+                config.execution.mcribs_dir = config.execution.output_dir / 'sourcedata' / 'mcribs'
+        config.execution.mcribs_dir.mkdir(exist_ok=True, parents=True)
+
     requested_anat = config.execution.reference_anat
     t1w = subject_data['t1w']
     t2w = subject_data['t2w']

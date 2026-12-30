@@ -269,6 +269,7 @@ def merge_help(wrapper_help, target_help):
         'deriv-filter-file',
         'fs-license-file',
         'fs-subjects-dir',
+        'mcribs-dir',
         'config-file',
         'segmentation-atlases-dir',
         'h',
@@ -427,6 +428,12 @@ the spatial normalization."""
         metavar='PATH',
         type=os.path.abspath,
         help='Path to existing Infant FreeSurfer subjects directory to reuse. ',
+    )
+    g_wrap.add_argument(
+        '--mcribs-dir',
+        metavar='PATH',
+        type=os.path.abspath,
+        help='Path to existing M-CRIB-S output directory to reuse.',
     )
     g_wrap.add_argument(
         '--config-file',
@@ -629,6 +636,12 @@ def main():
     if opts.fs_subjects_dir:
         container.add_mount(opts.fs_subjects_dir, '/opt/subjects', read_only=False)
         unknown_args.extend(['--fs-subjects-dir', '/opt/subjects'])
+
+    if opts.mcribs_dir:
+        if not os.path.exists(opts.mcribs_dir):
+            os.makedirs(opts.mcribs_dir)
+        container.add_mount(opts.mcribs_dir, '/opt/mcribs', read_only=False)
+        unknown_args.extend(['--mcribs-dir', '/opt/mcribs'])
 
     if opts.config_file:
         container.add_mount(opts.config_file, '/tmp/config.toml', read_only=False)
