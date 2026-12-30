@@ -429,3 +429,251 @@ def test_reuse_config(tmp_path):
     for v in ('execution.run_uuid', 'execution.nibabies_dir'):
         assert reused_config[v] != overridden_config[v]
     _reset_config()
+
+
+@pytest.mark.parametrize(
+    ('output_layout', 'expected_rel'),
+    [
+        ('bids', ('sourcedata', 'mcribs')),
+        ('legacy', ('mcribs',)),
+        ('multiverse', None),
+    ],
+)
+def test_mcribs_dir_defaults(tmp_path, minimal_bids, output_layout, expected_rel):
+    """Ensure default mcribs_dir follows output_layout when --mcribs-dir is omitted."""
+    out_dir = tmp_path / 'out'
+    work_dir = tmp_path / 'work'
+
+    parse_args(
+        args=[
+            str(minimal_bids),
+            str(out_dir),
+            'participant',
+            '-w',
+            str(work_dir),
+            '--skip-bids-validation',
+            '--surface-recon-method',
+            'mcribs',
+            '--output-layout',
+            output_layout,
+        ]
+    )
+    if expected_rel is not None:
+        expected = out_dir.joinpath(*expected_rel).absolute()
+    else:
+        expected = (
+            config.execution.nibabies_dir
+            / 'sourcedata'
+            / f'mcribs-{config.execution.parameters_hash}'
+        )
+    assert config.execution.mcribs_dir == expected
+    assert config.execution.mcribs_dir.is_dir()
+    _reset_config()
+
+
+@pytest.mark.parametrize('output_layout', ['bids', 'legacy', 'multiverse'])
+@pytest.mark.parametrize('recon_method', ['mcribs', 'auto'])
+def test_mcribs_dir_override(tmp_path, minimal_bids, output_layout, recon_method):
+    """Ensure --mcribs-dir overrides defaults across output layouts and recon methods."""
+    out_dir = tmp_path / 'out'
+    work_dir = tmp_path / 'work'
+    custom_mcribs = tmp_path / 'shared' / 'mcribs'
+
+    parse_args(
+        args=[
+            str(minimal_bids),
+            str(out_dir),
+            'participant',
+            '-w',
+            str(work_dir),
+            '--skip-bids-validation',
+            '--surface-recon-method',
+            recon_method,
+            '--output-layout',
+            output_layout,
+            '--mcribs-dir',
+            str(custom_mcribs),
+        ]
+    )
+    assert config.execution.mcribs_dir == custom_mcribs.absolute()
+    assert custom_mcribs.is_dir()
+    assert not (out_dir / 'sourcedata' / 'mcribs').exists()
+    assert not (out_dir / 'mcribs').exists()
+    _reset_config()
+
+
+def test_mcribs_dir_not_set_by_default(tmp_path, minimal_bids):
+    """Do not set or create mcribs_dir in parse_args unless requested or recon is mcribs."""
+    out_dir = tmp_path / 'out'
+    work_dir = tmp_path / 'work'
+
+    parse_args(
+        args=[
+            str(minimal_bids),
+            str(out_dir),
+            'participant',
+            '-w',
+            str(work_dir),
+            '--skip-bids-validation',
+        ]
+    )
+    assert config.execution.mcribs_dir is None
+    assert not (out_dir / 'sourcedata' / 'mcribs').exists()
+    _reset_config()
+
+
+def test_mcribs_dir_config_file_reuse_and_override(tmp_path, minimal_bids):
+    """Ensure mcribs_dir persists via --config-file and can be overridden on CLI."""
+    out_dir = tmp_path / 'out'
+    work_dir = tmp_path / 'work'
+    saved_mcribs = tmp_path / 'saved_mcribs'
+    override_mcribs = tmp_path / 'override_mcribs'
+    cfg_file = tmp_path / 'config.toml'
+
+    base_args = [
+        str(minimal_bids),
+        str(out_dir),
+        'participant',
+        '-w',
+        str(work_dir),
+        '--skip-bids-validation',
+        '--surface-recon-method',
+        'mcribs',
+    ]
+
+    parse_args(base_args + ['--mcribs-dir', str(saved_mcribs)])
+    config.to_filename(cfg_file)
+    _reset_config()
+
+    parse_args(base_args + ['--config-file', str(cfg_file)])
+    assert config.execution.mcribs_dir == saved_mcribs.absolute()
+    _reset_config()
+
+    parse_args(base_args + ['--config-file', str(cfg_file), '--mcribs-dir', str(override_mcribs)])
+    assert config.execution.mcribs_dir == override_mcribs.absolute()
+    assert override_mcribs.is_dir()
+    _reset_config()
+
+
+def test_mcribs_dir_workflow_log_and_fit_handoff(tmp_path, minimal_bids, monkeypatch):
+    """Ensure workflow build logs mcribs_dir and hands custom path into MCRIBReconAll."""
+    from unittest.mock import MagicMock
+
+    from nibabies.cli.workflow import build_workflow
+    from nibabies.workflows.anatomical.surfaces import init_mcribs_surface_recon_wf
+
+    custom_mcribs = tmp_path / 'precomputed_mcribs'
+    custom_mcribs.mkdir()
+
+    wf = init_mcribs_surface_recon_wf(
+        omp_nthreads=1,
+        use_aseg=True,
+        precomputed={},
+        mcribs_dir=str(custom_mcribs),
+    )
+    assert wf.get_node('mcribs_recon').inputs.outdir == str(custom_mcribs)
+
+    # Verify build_workflow logs Pre-run M-CRIB-S output directory
+    out_dir = tmp_path / 'out'
+    out_dir.mkdir()
+    cfg_file = tmp_path / 'wf_config.toml'
+    config.execution.bids_dir = minimal_bids
+    config.execution.output_dir = out_dir
+    config.execution.nibabies_dir = out_dir
+    config.execution.work_dir = tmp_path / 'work'
+    config.execution.unique_labels = [('01', None)]
+    config.execution.mcribs_dir = custom_mcribs
+    config.to_filename(cfg_file)
+    _reset_config()
+
+    logged = []
+    fake_wf = MagicMock()
+    fake_wf._get_all_nodes.return_value = []
+    monkeypatch.setattr('nibabies.workflows.base.init_nibabies_wf', lambda labels: fake_wf)
+    monkeypatch.setattr('nibabies.utils.misc.check_deps', lambda wf: [])
+    monkeypatch.setattr('niworkflows.utils.misc.check_valid_fs_license', lambda: True)
+    monkeypatch.setattr(
+        config.loggers.workflow,
+        'log',
+        lambda level, msg, *args: logged.append(msg % args if args else msg),
+    )
+
+    retval = build_workflow(cfg_file)
+    assert retval['return_code'] == 0
+    assert any(f'Pre-run M-CRIB-S output directory: {custom_mcribs}' in m for m in logged)
+    _reset_config()
+
+
+@pytest.mark.parametrize(
+    ('output_layout', 'custom', 'expected_suffix'),
+    [
+        ('bids', False, ('out', 'sourcedata', 'mcribs')),
+        ('legacy', False, ('out', 'mcribs')),
+        ('multiverse', False, ('out', 'sourcedata', 'mcribs-deadbeef')),
+        ('bids', True, ('custom_mcribs',)),
+    ],
+)
+def test_auto_recon_mcribs_dir_resolution(
+    tmp_path, minimal_bids, monkeypatch, output_layout, custom, expected_suffix
+):
+    """Ensure auto surface recon resolving to mcribs preserves --mcribs-dir or sets defaults."""
+    from niworkflows.utils.spaces import SpatialReferences
+
+    from nibabies.workflows.base import init_single_subject_wf
+
+    out_dir = tmp_path / 'out'
+    out_dir.mkdir()
+    t2w_file = minimal_bids / 'sub-01' / 'anat' / 'sub-01_T2w.nii.gz'
+    t2w_file.parent.mkdir(parents=True, exist_ok=True)
+    t2w_file.touch()
+    aseg_file = tmp_path / 'sub-01_space-T2w_desc-aseg_dseg.nii.gz'
+    aseg_file.touch()
+    deriv_dir = tmp_path / 'derivs'
+    deriv_dir.mkdir()
+
+    class _StopAfterResolve(RuntimeError):
+        pass
+
+    config.execution.bids_dir = minimal_bids
+    config.execution.output_dir = out_dir
+    config.execution.nibabies_dir = out_dir
+    config.execution.output_layout = output_layout
+    config.execution.parameters_hash = 'deadbeef'
+    config.execution.derivatives = {'anat': deriv_dir}
+    config.workflow.anat_only = True
+    config.workflow.ignore = []
+    config.workflow.surface_recon_method = 'auto'
+    if custom:
+        custom_dir = tmp_path / 'custom_mcribs'
+        custom_dir.mkdir()
+        config.execution.mcribs_dir = custom_dir
+    else:
+        config.execution.mcribs_dir = None
+
+    monkeypatch.setattr(
+        'niworkflows.utils.bids.collect_data',
+        lambda *args, **kwargs: ({'t1w': [], 't2w': [str(t2w_file)], 'bold': [], 'roi': []}, {}),
+    )
+    monkeypatch.setattr(
+        'nibabies.utils.derivatives.collect_anat_derivatives',
+        lambda *args, **kwargs: {'images': {'t2w_aseg': str(aseg_file)}},
+    )
+    monkeypatch.setattr(
+        'niworkflows.interfaces.bids.BIDSDataGrabber',
+        lambda **kwargs: (_ for _ in ()).throw(_StopAfterResolve()),
+    )
+
+    try:
+        with pytest.raises(_StopAfterResolve):
+            init_single_subject_wf(
+                subject_id='01',
+                age=1,
+                session_id=None,
+                spaces=SpatialReferences(),
+            )
+
+        expected = tmp_path.joinpath(*expected_suffix)
+        assert config.execution.mcribs_dir == expected
+        assert config.execution.mcribs_dir.is_dir()
+    finally:
+        _reset_config()

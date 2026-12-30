@@ -71,6 +71,10 @@ def build_workflow(config_file):
     if config.execution.fs_subjects_dir:
         init_msg += f"""
       * Pre-run FreeSurfer's SUBJECTS_DIR: {config.execution.fs_subjects_dir}."""
+
+    if config.execution.mcribs_dir:
+        init_msg += f"""
+      * Pre-run M-CRIB-S output directory: {config.execution.mcribs_dir}."""
     build_logger.log(25, init_msg)
 
     retval['workflow'] = init_nibabies_wf(config.execution.unique_labels)
